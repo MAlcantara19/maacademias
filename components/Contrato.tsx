@@ -13,7 +13,7 @@ export function Contrato({ ctx }: { ctx: Ctx }) {
   const a = ctx.academia;
 
   useEffect(() => {
-    if (!liberado(a.plano, "contrato") || ctx.equipe || ctx.vendoComo || !a.contrato_texto || !a.contrato_versao || !ctx.perfil?.boas_vindas_em || !ctx.meusAlunos.length) return;
+    if (!liberado(a, "contrato") || ctx.equipe || ctx.vendoComo || !a.contrato_texto || !a.contrato_versao || !ctx.perfil?.boas_vindas_em || !ctx.meusAlunos.length) return;
     (async () => {
       const { data: ms } = await sb.from("membros").select("id, perfil_id, perfis(nome)").in("id", ctx.meusAlunos.map((m) => m.id));
       const { data: aceites } = await sb.from("consentimentos").select("perfil_id").eq("academia_id", a.id).eq("tipo", "contrato")

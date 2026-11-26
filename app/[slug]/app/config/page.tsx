@@ -9,7 +9,7 @@ import { supabaseNavegador } from "@/lib/supabase/client";
 import { Backup } from "@/components/Backup";
 import { Faixa } from "@/components/Faixa";
 import { EFEITOS } from "@/components/EfeitosTela";
-import { ROTULO_PLANO, liberado, planoMinimoNome } from "@/lib/planos";
+import { liberado, planoMinimoNome, rotuloPlano } from "@/lib/planos";
 
 const MODULOS: [string, string][] = [
   ["sobre", "Sobre nós"], ["propaganda", "Propagandas"], ["calendario", "Calendário"], ["avisos", "Avisos"],
@@ -189,7 +189,7 @@ export default function Config() {
             </div>
           )}
 
-          {liberado(a.plano, "mensalidades") && (<>
+          {liberado(a, "mensalidades") && (<>
           <h3 className="pt-2 text-xl font-bold">Mensalidades e cobrança</h3>
           <div className="grid gap-3 sm:grid-cols-4">
             <div><label className="rotulo">Multa por atraso (%)</label><input type="number" step="0.1" className="campo" value={a.multa_pct ?? 0} onChange={(e) => muda("multa_pct", e.target.value)} /></div>
@@ -208,24 +208,24 @@ export default function Config() {
           <h3 className="pt-2 text-xl font-bold">Automações</h3>
           <div className="grid gap-3 sm:grid-cols-4">
             <div><label className="rotulo">“Sentimos sua falta” após (dias)</label><input type="number" className="campo" value={a.reengajar_dias} onChange={(e) => muda("reengajar_dias", e.target.value)} /></div>
-            {liberado(a.plano, "peso") && <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" checked={!!a.lembrete_peso_semanal} onChange={(e) => muda("lembrete_peso_semanal", e.target.checked)} /> Toda segunda, lembrar quem vai competir de registrar o peso</label>}
+            {liberado(a, "peso") && <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" checked={!!a.lembrete_peso_semanal} onChange={(e) => muda("lembrete_peso_semanal", e.target.checked)} /> Toda segunda, lembrar quem vai competir de registrar o peso</label>}
           </div>
 
-          <p className="rounded-xl bg-painel2 p-3 text-sm">Plano atual: <b>{ROTULO_PLANO[a.plano] || "Base"}</b>. Para mudar de plano, fale com o suporte do MA Academias.</p>
+          <p className="rounded-xl bg-painel2 p-3 text-sm">Plano atual: <b>{rotuloPlano(a.plano)}</b>. Para mudar de plano, fale com o suporte do MA Academias.</p>
 
-          {liberado(a.plano, "backup") && (<>
+          {liberado(a, "backup") && (<>
           <h3 className="pt-2 text-xl font-bold">Backup</h3>
           <Backup academia={a} />
           </>)}
 
-          {liberado(a.plano, "contrato") && (<>
+          {liberado(a, "contrato") && (<>
           <h3 className="pt-2 text-xl font-bold">Contrato e termos</h3>
           <p className="text-xs text-suave">Os alunos (ou responsáveis) aceitam no app. Se você mudar o texto, todos aceitam de novo. {aceites !== null && `Versão atual: ${aceites} aceite(s).`}</p>
           <textarea className="campo min-h-40 text-sm" placeholder={"Ex.: 1. A mensalidade vence todo dia 10...\n2. O aluno declara estar apto à prática de atividade física...\n3. Autorizo o uso de imagem..."} value={a.contrato_texto || ""} onChange={(e) => muda("contrato_texto", e.target.value)} />
 
           </>)}
 
-          {liberado(a.plano, "indicacoes") && (<>
+          {liberado(a, "indicacoes") && (<>
           <h3 className="pt-2 text-xl font-bold">Indique um amigo</h3>
           <input className="campo" placeholder="Recompensa (ex.: 10% de desconto na próxima mensalidade, kimono, selo…)" value={a.recompensa_indicacao || ""} onChange={(e) => muda("recompensa_indicacao", e.target.value)} />
           <p className="text-xs text-suave">O aluno compartilha o link dele. Quando o amigo se cadastra e você aprova, a indicação aparece em Alunos e ele ganha o título 🤝 Embaixador.</p>
@@ -324,7 +324,7 @@ export default function Config() {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!a.tecnicas_progressivas} onChange={(e) => muda("tecnicas_progressivas", e.target.checked)} /> Técnicas progressivas: o aluno vê a matéria até a próxima faixa dele</label>
           </>)}
 
-          {liberado(a.plano, "chamada_facial") && (<>
+          {liberado(a, "chamada_facial") && (<>
           <h3 className="pt-2 text-xl font-bold">Chamada</h3>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={(a.modos_chamada || []).includes("facial")}
@@ -333,7 +333,7 @@ export default function Config() {
           </label>
           </>)}
 
-          {liberado(a.plano, "mensalidades") && (
+          {liberado(a, "mensalidades") && (
             <div className="space-y-1 rounded-xl bg-painel2 p-3 text-sm">
               <p className="font-semibold">Professores e as mensalidades dos alunos deles</p>
               <label className="flex items-center gap-2"><input type="checkbox" checked={!!a.professor_ve_mensalidades}
@@ -349,7 +349,7 @@ export default function Config() {
           <p className="text-xs text-suave">Ligue só o que sua academia usa. Funções de outros planos não aparecem para ninguém aqui.</p>
           <div className="flex flex-wrap gap-2">
             {MODULOS.map(([k, v]) => {
-              const pode = liberado(a.plano, k);
+              const pode = liberado(a, k);
               if (!pode) return null;
               const on = pode && a.modulos?.[k] !== false;
               return (

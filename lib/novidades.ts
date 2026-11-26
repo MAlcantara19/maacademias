@@ -2,6 +2,7 @@
 
 // Versões do banco (arquivos supabase/ATUALIZAR-xx.sql). grande = mexe em muita coisa: baixe o backup antes.
 export const VERSOES_BANCO: { versao: number; titulo: string; grande?: boolean }[] = [
+  { versao: 28, titulo: "Dois planos (Básico e Completo) e chavinhas de recursos por academia" },
   { versao: 27, titulo: "Ferramentas do master: erros agrupados, saúde das academias, uso do Supabase, manutenção e histórico" },
   { versao: 26, titulo: "Painel do master: versão do banco, data dos pilotos e alerta de erro" },
   { versao: 25, titulo: "Página principal, avisos agendados/enquete, botões na notificação, metas e engajamento", grande: true },
@@ -34,6 +35,13 @@ export const VERSAO_BANCO_ATUAL = VERSOES_BANCO[0].versao;
 
 // Novidades para mostrar às academias (página /novidades)
 export const NOVIDADES: { data: string; titulo: string; itens: string[] }[] = [
+  { data: "2026-11-26", titulo: "Chamada por voz mais esperta e planos mais simples", itens: [
+    "Chamada por voz: fale os nomes em qualquer ordem, vários seguidos",
+    "Vale primeiro nome + sobrenome (João Pedro, João Silva), apelido e grafias parecidas (Kauã/Cauã, Thiago/Tiago)",
+    "Quando a voz não acha ninguém, o app mostra o que ouviu para você tocar no aluno",
+    "Chamada por voz agora vem no plano Básico",
+    "Agora são dois planos: Básico e Completo (quem estava no Intermediário passou para o Completo)",
+  ] },
   { data: "2026-11-18", titulo: "Mais rápido e mais fácil de achar", itens: [
     "Aviso de novidades na tela inicial (some quando você lê)",
     "Painel do master organizado em abas: Resumo, Academias e Sistema",

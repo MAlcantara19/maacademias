@@ -22,7 +22,7 @@ export default function Totem() {
   const [camera, setCamera] = useState(false);
   const [msg, setMsg] = useState("");
   const video = useRef<HTMLVideoElement>(null);
-  const facial = liberado(ctx.academia.plano, "chamada_facial") && (ctx.academia.modos_chamada || []).includes("facial");
+  const facial = liberado(ctx.academia, "chamada_facial") && (ctx.academia.modos_chamada || []).includes("facial");
 
   useEffect(() => { const t = setInterval(() => setAgora(new Date()), 30000); return () => clearInterval(t); }, []);
 
@@ -93,7 +93,7 @@ export default function Totem() {
     setConfirmar(alvo);
   }
 
-  if (!liberado(ctx.academia.plano, "totem")) {
+  if (!liberado(ctx.academia, "totem")) {
     return (
       <div className="space-y-3">
         <h1 className="text-4xl font-extrabold">Modo totem</h1>

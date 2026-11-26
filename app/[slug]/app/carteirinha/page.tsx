@@ -21,7 +21,7 @@ function Carteirinha() {
   const [gerandoFundo, setGerandoFundo] = useState(false);
   const [cfg, setCfg] = useState<ConfigCartao>(ctx.academia.carteirinha || {});
   const [editando, setEditando] = useState(false);
-  const plano = ctx.academia.plano;
+  const plano = ctx.academia; // plano + chavinhas do master
   const podeModelos = liberado(plano, "carteirinha_modelos");
   const podeCompleta = liberado(plano, "carteirinha_completa");
   // o que o plano não tem não vale, mesmo que esteja salvo

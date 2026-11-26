@@ -6,6 +6,7 @@ import { supabaseNavegador } from "@/lib/supabase/client";
 import { Faixa } from "@/components/Faixa";
 import { dataHoraBR, dinheiro } from "@/lib/util";
 import { PRECO_PLANO, ROTULO_PLANO } from "@/lib/planos";
+import { ChavinhasRecursos } from "@/components/ChavinhasRecursos";
 import { PainelEntrega } from "@/components/PainelEntrega";
 import { EditorPlataforma } from "@/components/EditorPlataforma";
 import { AvisarNovidade, BackupGeral, DataPilotos, ErrosAbertos, ModoManutencao, SaudeAcademias, StatusIntegracoes, UsoSupabase, VersaoBanco } from "@/components/PainelSistema";
@@ -41,7 +42,7 @@ export default function Master() {
     if (!m) return;
     const [{ data: r }, { data: ac }, { data: cal }, { data: uso }] = await Promise.all([
       sb.rpc("resumo_master"),
-      sb.from("academias").select("id, slug, cores, dominio, cidade, no_diretorio, plano, feed_retencao_dias, modulos, demonstracao"),
+      sb.from("academias").select("*"), // inclui as chavinhas (recursos) quando o banco já tiver
       sb.rpc("calendario_master", { p_dias: 45 }),
       sb.rpc("uso_armazenamento"),
     ]);
@@ -277,6 +278,7 @@ export default function Master() {
                         <button className="text-xs underline" onClick={() => setEditar({ id: a.academia_id })}>💼 Definir quanto esta academia paga para você</button>
                       )}
                     </div>
+                    {x.id && <ChavinhasRecursos key={`${x.id}-${x.plano}`} academia={x} onMudou={carregar} />}
                     {x.slug !== "dojo-alcantara" && (
                       <div className="flex items-center justify-between gap-2 rounded-xl bg-painel2 p-2 text-xs">
                         <span>📦 Conteúdo de judô (Dojô): <b>{x.modulos?.tecnicas ? "liberado" : "não liberado"}</b></span>
@@ -303,8 +305,7 @@ export default function Master() {
           <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-painel p-3 text-sm">
             <span className="font-semibold">🧪 Demonstração:</span>
             <Link href="/" className="btn-sec px-3 py-1.5 text-sm">🏠 Página principal</Link>
-            <Link href="/piloto-base/app" className="btn-sec px-3 py-1.5 text-sm">Piloto Base</Link>
-            <Link href="/piloto-intermediario/app" className="btn-sec px-3 py-1.5 text-sm">Piloto Intermediário</Link>
+            <Link href="/piloto-base/app" className="btn-sec px-3 py-1.5 text-sm">Piloto Básico</Link>
             <Link href="/piloto-completo/app" className="btn-sec px-3 py-1.5 text-sm">Piloto Completo</Link>
             <Link href="/demo" className="btn-sec px-3 py-1.5 text-sm">🎬 Roteiro</Link>
             <button className="btn-sec px-3 py-1.5 text-sm" disabled={resetando} onClick={resetarPilotos}>{resetando ? "♻️ Reiniciando…" : "♻️ Reiniciar pilotos"}</button>

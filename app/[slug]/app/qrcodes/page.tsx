@@ -41,7 +41,7 @@ export default function QrCodes() {
   }
 
   const cartoes: Cartao[] = [
-    ...(liberado(a.plano, "chamada_qr") && (a.modos_chamada || []).includes("qr_fixo") ? [{
+    ...(liberado(a, "chamada_qr") && (a.modos_chamada || []).includes("qr_fixo") ? [{
       id: "checkin", titulo: `Check-in da ${a.nome}`, imprimir: true,
       texto: "Aponte a câmera do celular, entre com seu login e sua presença é marcada.",
       link: `${origem}/${a.slug}/checkin?t=${token}`,
@@ -52,7 +52,7 @@ export default function QrCodes() {
       link: `${origem}/${a.slug}/cadastro`,
     }] : []),
     { id: "pagina", titulo: "Página da academia", imprimir: true, texto: "Horários, endereço, professores e WhatsApp da academia.", link: `${origem}/${a.slug}` },
-    ...(liberado(a.plano, "qr_pix") && a.pix_chave ? [{
+    ...(liberado(a, "qr_pix") && a.pix_chave ? [{
       id: "pix", titulo: "Pague sua mensalidade aqui", imprimir: true, pix: true,
       texto: `Abra o app do seu banco, escolha Pix → Ler QR Code e digite o valor. Recebedor: ${a.pix_nome || a.nome}.`,
       link: gerarPix({ chave: a.pix_chave, nome: a.pix_nome || a.nome, cidade: a.pix_cidade || a.cidade || "BRASIL" }),

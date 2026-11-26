@@ -9,30 +9,27 @@ export const metadata: Metadata = {
   description: "Sistema para academias de luta: alunos, chamada, carteirinha, mensalidades com Pix e página da academia. A partir de R$ 29/mês.",
 };
 
-// Linha da comparação: [recurso, base, intermediário, completo]
+// Linha da comparação: [recurso, básico, completo]
 const COMPARA: [string, ...(boolean | string)[]][] = [
-  ["Alunos, turmas, horários e calendário", true, true, true],
-  ["Chamada por lista (toque no nome)", true, true, true],
-  ["Carteirinha digital", true, true, true],
-  ["Ficha do aluno", "básica", "completa", "completa"],
-  ["Faixa e graduação", "faixa atual", "histórico + certificado", "histórico + certificado"],
-  ["Pendências, ausências e avisos", true, true, true],
-  ["Feed de fotos do treino", true, true, true],
-  ["Pré-check-in (“vou na aula”)", true, true, true],
-  ["Notificações no celular", true, true, true],
-  ["Página da academia com WhatsApp", true, true, true],
-  ["Chamada por voz", false, true, true],
-  ["Check-in por QR Code", false, true, true],
-  ["Mensalidades com Pix (multa e juros)", false, true, true],
-  ["Comprovante pelo app, recibo e despesas", false, true, true],
-  ["Peso e altura com gráfico", false, true, true],
-  ["Aluno avisa falta pelo app", false, true, true],
-  ["Ranking de presença e relatório do mês", false, true, true],
-  ["Campeonatos", false, "inscritos e categorias", "completo, com pesagem e PDF"],
-  ["Chamada por reconhecimento facial", false, false, true],
-  ["Modo totem na recepção", false, false, true],
-  ["Títulos e temporadas", false, false, true],
-  ["Indique um amigo", false, false, true],
+  ["Alunos, turmas, horários e calendário", true, true],
+  ["Chamada por toque e chamada rápida", true, true],
+  ["Chamada por voz", true, true],
+  ["Carteirinha digital", "clássica", "modelos, cores, foto de fundo e verso"],
+  ["Ficha do aluno", "básica", "completa"],
+  ["Faixa e graduação", "faixa atual", "histórico + certificado"],
+  ["Pendências, ausências e avisos", true, true],
+  ["Feed de fotos do treino", "fotos", "fotos e vídeos curtos"],
+  ["Pré-check-in (“vou na aula”)", true, true],
+  ["Notificações no celular", true, true],
+  ["Página da academia com WhatsApp", true, true],
+  ["Mensalidades com Pix (multa e juros)", false, true],
+  ["Comprovante pelo app, recibo e despesas", false, true],
+  ["Check-in por QR Code e modo totem", false, true],
+  ["Peso e altura com gráfico", false, true],
+  ["Aluno avisa falta pelo app", false, true],
+  ["Ranking, títulos e relatório do mês", false, true],
+  ["Campeonatos com pesagem, lembretes e PDF", false, true],
+  ["Contrato, backup e indique um amigo", false, true],
 ];
 
 const celula = (v: boolean | string) => (v === true ? "✓" : v === false ? <span className="text-suave">—</span> : <span className="text-sm">{v}</span>);
@@ -52,11 +49,11 @@ export default function Planos() {
       <section className="py-10 text-center">
         <p className="chip mb-4">Sem fidelidade · sem cobrança por aluno · suporte direto no WhatsApp</p>
         <h1 className="text-4xl font-extrabold sm:text-6xl">Do caderno ao app, no seu ritmo</h1>
-        <p className="mx-auto mt-3 max-w-2xl text-lg text-suave">Comece pelo Base e suba quando quiser. Veja cada plano funcionando por dentro antes de decidir.</p>
+        <p className="mx-auto mt-3 max-w-2xl text-lg text-suave">Dois planos, sem pegadinha: comece pelo Básico e passe para o Completo quando quiser. Veja cada plano funcionando por dentro antes de decidir.</p>
         <Faixa graus={3} altura={10} className="mx-auto mt-8 max-w-md" />
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="mx-auto grid max-w-4xl gap-4 md:grid-cols-2">
         {PLANOS.map((p) => (
           <article key={p.id} className={`relative flex flex-col rounded-3xl bg-painel p-6 ${p.destaque ? "ring-2 ring-[var(--cor)]" : ""}`}>
             {p.destaque && <span className="absolute -top-3 left-6 rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: "var(--cor)" }}>Mais escolhido</span>}

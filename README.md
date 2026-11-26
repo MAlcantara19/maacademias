@@ -309,3 +309,14 @@ O `piloto-academias.sql` pode ser rodado de novo a qualquer momento: ele recria 
 9. **⚙️ Configurações** em Atividade e erros: quem mudou plano, módulos, preço, endereço ou ligou a manutenção.
 10. **Dependabot:** o arquivo `.github/dependabot.yml` já está no projeto. No GitHub, ative em Settings → Code security: “Dependabot alerts” e “Dependabot security updates”.
 
+
+## Atualização 31 (chamada por voz e dois planos)
+
+1. Rode `supabase/ATUALIZAR-28.sql` e depois rode de novo `supabase/piloto-academias.sql` (ficam só 2 pilotos: `/piloto-base` = Básico e `/piloto-completo`).
+2. **Chamada por voz** (`lib/vozChamada.ts`): nomes em qualquer ordem e vários seguidos; primeiro nome sozinho só se for único na turma;
+   primeiro nome + qualquer outro nome (João Pedro, João Silva); apelido; grafias parecidas (Kauã/Cauã, Thiago/Tiago, Luiz/Luís);
+   números ("aluno 5, 2, 1"). Mostra "❓ Não achei ninguém em…" quando não reconhece. Trocar de turma desliga o microfone.
+3. **Dois planos** (`lib/planos.ts`): Básico (R$ 29) e Completo (R$ 79). Quem estava no Intermediário virou Completo.
+   A chamada por voz entrou no Básico. A chamada por foto (facial) saiu dos planos: só liga pela chavinha.
+4. **Chavinhas:** Painel master → Academias → 🎛️ Recursos. Liga ou desliga cada recurso só naquela academia, por cima do plano.
+   Só o master muda (o banco protege). Fica registrado em Atividade e erros → Configurações.

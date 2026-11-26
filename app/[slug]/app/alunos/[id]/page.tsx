@@ -203,7 +203,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
           <div className="mt-2 flex flex-wrap justify-center gap-1.5 sm:justify-start">
             {(() => { const t = x.conquistas?.find((c: any) => c.codigo === x.perfil?.titulo_escolhido); return t ? <span className="chip" style={{ borderColor: "var(--cor)" }}>{t.icone} {t.titulo}</span> : null; })()}
             {a.ativo && meses >= 1 && <span className="chip">🏠 {tempo} de academia</span>}
-            {ctx.equipe && liberado(ctx.academia.plano, "mensalidades") && a.debito_atualizado > 0 && <span className="chip border-erro text-erro">💳 deve {dinheiro(a.debito_atualizado)}</span>}
+            {ctx.equipe && liberado(ctx.academia, "mensalidades") && a.debito_atualizado > 0 && <span className="chip border-erro text-erro">💳 deve {dinheiro(a.debito_atualizado)}</span>}
             {ctx.equipe && !a.tem_login && <span className="chip">🔑 sem login</span>}
           </div>
         </div>
@@ -287,7 +287,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
         </Bloco>
 
         {/* Peso */}
-        {liberado(ctx.academia.plano, "peso") && <Bloco titulo="Peso" acao={podeEditar && <button className="btn-sec text-sm" onClick={() => setAberto(aberto === "peso" ? "" : "peso")}>Registrar</button>}>
+        {liberado(ctx.academia, "peso") && <Bloco titulo="Peso" acao={podeEditar && <button className="btn-sec text-sm" onClick={() => setAberto(aberto === "peso" ? "" : "peso")}>Registrar</button>}>
           {aberto === "peso" && (
             <div className="mb-4 grid grid-cols-3 gap-2">
               <input className="campo" type="number" step="0.1" inputMode="decimal" placeholder="Peso (kg)" onChange={(e) => f("peso", e.target.value)} />
@@ -319,14 +319,14 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
             </div>
           )}
           <ul className="space-y-3">
-            {(liberado(ctx.academia.plano, "historico_graduacao") ? x.graduacoes : x.graduacoes?.slice(0, 1))?.map((g: any) => {
+            {(liberado(ctx.academia, "historico_graduacao") ? x.graduacoes : x.graduacoes?.slice(0, 1))?.map((g: any) => {
               const i = (g.modalidades?.graduacoes || []).indexOf(g.faixa);
               const cor = g.modalidades?.cores_graduacoes?.[i];
               return (
                 <li key={g.id}>
                   <div className="flex justify-between text-sm">
                     <span className="font-semibold">{g.modalidades?.nome}: {g.faixa}{g.grau ? ` · ${g.grau}º grau` : ""}</span>
-                    <span className="text-suave">{dataBR(g.data)}{liberado(ctx.academia.plano, "certificado") && <> · <Link className="underline" href={`${base}/certificado/${g.id}`}>certificado</Link></>}</span>
+                    <span className="text-suave">{dataBR(g.data)}{liberado(ctx.academia, "certificado") && <> · <Link className="underline" href={`${base}/certificado/${g.id}`}>certificado</Link></>}</span>
                   </div>
                   <Faixa cor={cor} graus={g.grau} altura={10} className="mt-1" />
                   {g.observacao && <p className="mt-1 text-xs text-suave">{g.observacao}</p>}
@@ -337,7 +337,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
           </ul>
         </Bloco>
 
-        {(ctx.academia.modos_chamada || []).includes("facial") && liberado(ctx.academia.plano, "chamada_facial") && (
+        {(ctx.academia.modos_chamada || []).includes("facial") && liberado(ctx.academia, "chamada_facial") && (
           <Bloco titulo="Chamada por foto">
             <CadastroRosto perfilId={a.perfil_id} academiaId={ctx.academia.id} nome={a.nome} podeEditar={ctx.equipe || meu} />
           </Bloco>
@@ -384,7 +384,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
         </Bloco>
 
         {/* Títulos */}
-        {liberado(ctx.academia.plano, "titulos") && <Bloco titulo="Títulos">
+        {liberado(ctx.academia, "titulos") && <Bloco titulo="Títulos">
           {x.conquistas?.length ? (
             <>
               <div className="flex flex-wrap gap-2">
@@ -420,7 +420,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
         </Bloco>}
 
         {/* Ausências */}
-        <Bloco titulo="Ausências" acao={(ctx.equipe || (meu && liberado(ctx.academia.plano, "aviso_falta"))) && <button className="btn-sec text-sm" onClick={() => setAberto(aberto === "aus" ? "" : "aus")}>{ctx.equipe ? "Registrar" : "Avisar falta"}</button>}>
+        <Bloco titulo="Ausências" acao={(ctx.equipe || (meu && liberado(ctx.academia, "aviso_falta"))) && <button className="btn-sec text-sm" onClick={() => setAberto(aberto === "aus" ? "" : "aus")}>{ctx.equipe ? "Registrar" : "Avisar falta"}</button>}>
           {aberto === "aus" && (
             <div className="mb-4 grid grid-cols-2 gap-2">
               <div><label className="rotulo">De</label><input type="date" className="campo" defaultValue={hojeISO()} onChange={(e) => f("de", e.target.value)} onFocus={() => !form.de && f("de", hojeISO())} /></div>

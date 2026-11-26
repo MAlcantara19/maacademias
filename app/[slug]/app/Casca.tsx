@@ -63,7 +63,7 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
   );
   const base = `/${ctx.academia.slug}/app`;
 
-  const plano = ctx.academia.plano;
+  const plano = ctx.academia; // plano + chavinhas do master
   const mod = (n: string) => ctx.academia.modulos?.[n] !== false && liberado(plano, n);
   const itens: Item[] = (ctx.equipe
     ? [

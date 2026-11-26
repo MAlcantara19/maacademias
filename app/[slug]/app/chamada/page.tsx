@@ -16,6 +16,7 @@ import { minhasTurmas } from "@/lib/turmas";
 import { liberado } from "@/lib/planos";
 import { reconhecer, rostosDaFoto } from "@/lib/rosto";
 import { enfileirar, enviarFila, lerFila } from "@/lib/filaChamada";
+import { prepararVoz, quemFoiFalado } from "@/lib/vozChamada";
 
 function Chamada() {
   const ctx = useCtx();
@@ -105,6 +106,7 @@ function Chamada() {
   // Carrega (sem criar) a aula e a lista de alunos com alertas
   useEffect(() => {
     if (!turmaId) return;
+    if (ouvindoRef.current) { ouvindoRef.current = false; setOuvindo(false); rec.current?.stop(); } // trocou de aula: a voz não marca na lista antiga
     setAula(null); setPresentes(new Map()); setMsg("");
     const h = horariosDoDia.find((x: any) => x.id === horarioId);
     (async () => {
@@ -222,25 +224,20 @@ function Chamada() {
   }
 
   // ---------- Chamada por voz ----------
-  const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\b0+(\d)/g, "$1").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-  const NUM: Record<string, string> = { um: "1", dois: "2", tres: "3", quatro: "4", cinco: "5", seis: "6", sete: "7", oito: "8", nove: "9", dez: "10", onze: "11", doze: "12", treze: "13", quatorze: "14", catorze: "14", quinze: "15", dezesseis: "16" };
-
-  function quemFoiDito(texto: string) {
-    const falado = " " + norm(texto).split(" ").map((w) => NUM[w] || w).join(" ") + " ";
-    const achados = new Set<string>();
-    // 1º nome completo e apelido; depois primeiro nome, só se for único na turma
-    const primeiros: Record<string, string[]> = {};
-    for (const a of alunos) {
-      const ns = (nomes[a.membro_id] || [a.nome]).map(norm);
-      if (ns.some((n) => n && falado.includes(" " + n + " "))) achados.add(a.membro_id);
-      const p = ns[0]?.split(" ")[0];
-      if (p) (primeiros[p] ||= []).push(a.membro_id);
+  // Nomes em qualquer ordem, primeiro nome + sobrenome, apelido e grafias parecidas (lib/vozChamada.ts)
+  const voz = useMemo(() => prepararVoz(alunos.map((a) => ({ id: a.membro_id, nomes: nomes[a.membro_id] || [a.nome] }))), [alunos, nomes]);
+  const [naoEntendi, setNaoEntendi] = useState<string[]>([]);
+  // o reconhecimento de voz chama sempre a versão ATUAL (turma, lista e aula de agora)
+  const ouvirRef = useRef<(alternativas: string[]) => void>(() => {});
+  ouvirRef.current = (alternativas) => {
+    for (const alt of alternativas) {
+      const { ids } = quemFoiFalado(alt, voz);
+      if (ids.length) { setOuvido(alt); marcarVarios(ids); return; }
     }
-    for (const [p, ids] of Object.entries(primeiros)) {
-      if (ids.length === 1 && falado.includes(" " + p + " ")) achados.add(ids[0]);
-    }
-    return Array.from(achados);
-  }
+    const dito = alternativas[0] || "";
+    setOuvido(dito);
+    if (quemFoiFalado(dito, voz).sobrou.length) setNaoEntendi((l) => [dito, ...l.filter((x) => x !== dito)].slice(0, 4));
+  };
 
   async function marcarVarios(ids: string[]) {
     // usa a lista ATUAL de presentes (a voz pode repetir nomes: marca uma vez só)
@@ -263,18 +260,17 @@ function Chamada() {
     if (!R) return setMsg("Este navegador não tem reconhecimento de voz. Use o Chrome no Android.");
     if (ouvindoRef.current) { ouvindoRef.current = false; setOuvindo(false); rec.current?.stop(); return; }
     const r = new R();
-    r.lang = "pt-BR"; r.continuous = true; r.interimResults = false;
+    r.lang = "pt-BR"; r.continuous = true; r.interimResults = false; r.maxAlternatives = 3;
     r.onresult = (e: any) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        const texto = e.results[i][0].transcript;
-        setOuvido(texto);
-        const ids = quemFoiDito(texto);
-        if (ids.length) marcarVarios(ids);
+        if (!e.results[i].isFinal) continue;
+        const alts = Array.from(e.results[i] as ArrayLike<any>).map((x: any) => String(x.transcript || "")).filter(Boolean);
+        ouvirRef.current(alts);
       }
     };
     r.onend = () => { if (ouvindoRef.current) r.start(); };
     r.onerror = (e: any) => { if (e.error === "not-allowed") { ouvindoRef.current = false; setOuvindo(false); setMsg("Libere o microfone para usar a chamada por voz."); } };
-    rec.current = r; ouvindoRef.current = true; setOuvindo(true); setPorVoz([]); r.start();
+    rec.current = r; ouvindoRef.current = true; setOuvindo(true); setPorVoz([]); setNaoEntendi([]); r.start();
   }
   useEffect(() => () => { ouvindoRef.current = false; rec.current?.stop(); }, []);
 
@@ -547,12 +543,12 @@ function Chamada() {
             </p>
           </div>
           <div className="flex flex-wrap justify-end gap-2">
-            {(ctx.academia.modos_chamada || []).includes("facial") && liberado(ctx.academia.plano, "chamada_facial") && !cancelada && (
+            {(ctx.academia.modos_chamada || []).includes("facial") && liberado(ctx.academia, "chamada_facial") && !cancelada && (
               <label className="btn-sec cursor-pointer text-sm">🤳 Pela foto
                 <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => chamadaPorFoto(e.target.files?.[0])} />
               </label>
             )}
-            {liberado(ctx.academia.plano, "chamada_voz") && <button className="btn-sec text-sm" onClick={alternarVoz} disabled={cancelada} style={ouvindo ? { background: "var(--color-erro)", borderColor: "var(--color-erro)" } : {}}>
+            {liberado(ctx.academia, "chamada_voz") && <button className="btn-sec text-sm" onClick={alternarVoz} disabled={cancelada} style={ouvindo ? { background: "var(--color-erro)", borderColor: "var(--color-erro)" } : {}}>
               {ouvindo ? "⏹ Parar" : "🎤 Por voz"}
             </button>}
             <button className="btn text-sm" onClick={abrirRapida} disabled={cancelada || !alunos.length}>⚡ Chamada rápida</button>
@@ -602,8 +598,10 @@ function Chamada() {
       )}
       {ouvindo && (
         <div className="rounded-2xl border-2 border-erro bg-painel p-4">
-          <p className="font-semibold">🎤 Ouvindo… fale o nome ou apelido dos alunos</p>
+          <p className="font-semibold">🎤 Ouvindo… fale os nomes em qualquer ordem</p>
+          <p className="text-xs text-suave">Vale primeiro nome (se for único na turma), primeiro nome + sobrenome ou apelido. Pode falar vários seguidos.</p>
           <p className="text-sm text-suave">Ouvi: “{ouvido || "…"}”</p>
+          {naoEntendi.length > 0 && <p className="mt-1 text-sm text-alerta">❓ Não achei ninguém em: {naoEntendi.map((t) => `“${t}”`).join(", ")} — fale nome e sobrenome ou toque no aluno na lista.</p>}
           {porVoz.length > 0 && <p className="mt-1 text-sm text-ok">✓ Marcados por voz ({porVoz.length}): {porVoz.map((id) => { const a = alunos.find((x) => x.membro_id === id); return a?.apelido || a?.nome; }).join(", ")}</p>}
         </div>
       )}

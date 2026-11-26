@@ -154,7 +154,7 @@ export default function Inicio() {
       { titulo: "Tudo no menu", texto: "Campeonatos, pendências, calendário e o QR Code da parede ficam em “Mais”." },
     ] : [
       { titulo: "Bem-vindo!", texto: "Aqui você vê sua próxima aula, sua frequência e os avisos da academia." },
-      { titulo: "Seu perfil", texto: liberado(ctx.academia.plano, "peso") ? "Acompanhe sua faixa, seu peso e seu histórico. Avise quando for faltar." : "Veja sua faixa, suas turmas e há quanto tempo você treina." },
+      { titulo: "Seu perfil", texto: liberado(ctx.academia, "peso") ? "Acompanhe sua faixa, seu peso e seu histórico. Avise quando for faltar." : "Veja sua faixa, suas turmas e há quanto tempo você treina." },
       { titulo: "Carteirinha", texto: "Sua carteirinha digital fica no app, pronta para mostrar ou baixar." },
     ]} />
   );
@@ -360,13 +360,13 @@ export default function Inicio() {
                     {px && <p>🕒 Próxima: <b>{px.dia === hojeISO() ? "hoje" : DIAS[px.dia_semana]} {hora(px.hora_inicio)}</b> · {px.turma}</p>}
                     {pend > 0 && <p>📌 {pend} pendência(s) com a academia</p>}
                     {r.cadastro && !r.cadastro.completo && <Link className="block text-alerta underline" href={`${base}/alunos/${p.membro_id}/cadastro`}>📋 Cadastro: falta {r.cadastro.pendencias.length} item(ns)</Link>}
-                    {p.mensalidades_em_aberto > 0 && liberado(ctx.academia.plano, "mensalidades") && <Link className="block underline" href={`${base}/mensalidades`}>💳 {p.mensalidades_em_aberto} mensalidade(s) em aberto</Link>}
+                    {p.mensalidades_em_aberto > 0 && liberado(ctx.academia, "mensalidades") && <Link className="block underline" href={`${base}/mensalidades`}>💳 {p.mensalidades_em_aberto} mensalidade(s) em aberto</Link>}
                   </div>
                 </div>
               );
             })}
           </div>
-          {ctx.meusAlunos[0] && liberado(ctx.academia.plano, "indicacoes") && (() => {
+          {ctx.meusAlunos[0] && liberado(ctx.academia, "indicacoes") && (() => {
             const link = typeof window !== "undefined" ? `${window.location.origin}/${ctx.academia.slug}/cadastro?indicado=${ctx.meusAlunos[0].id}` : "";
             const texto = `Bora treinar comigo na ${ctx.academia.nome}? 🥋 Faz o cadastro por aqui: ${link}`;
             return (

@@ -1,8 +1,8 @@
 -- =====================================================================
 -- MA ACADEMIAS — ACADEMIAS PILOTO (dados de demonstração)
--- Cria 3 academias com os MESMOS alunos e dados, uma por plano:
---   /piloto-base  ·  /piloto-intermediario  ·  /piloto-completo
--- Os logins de teste entram nas 3 (troque de academia pelo menu).
+-- Cria 2 academias com os MESMOS alunos e dados, uma por plano:
+--   /piloto-base (Básico)  ·  /piloto-completo
+-- Os logins de teste entram nas 2 (troque de academia pelo menu).
 -- Rode DEPOIS do banco-academias.sql. Rodar de novo recria SÓ a Academia
 -- Piloto (as outras academias não são tocadas).
 -- Pode rodar de novo quando quiser: ele apaga o piloto antigo e recria,
@@ -854,7 +854,7 @@ begin
    where id = pr_jj;
 end $$;
 
--- Apaga e recria os 3 pilotos (também pelo botão "Reiniciar pilotos" do painel master)
+-- Apaga e recria os 2 pilotos (e apaga o antigo Piloto Intermediário) (também pelo botão "Reiniciar pilotos" do painel master)
 create or replace function recriar_pilotos() returns text
 language plpgsql security definer set search_path = public as $fn$
 begin
@@ -867,11 +867,10 @@ begin
                   'judo.piloto@example.com','muaythai.piloto@example.com','tkd.piloto@example.com','prof.judo.piloto@example.com',
                   'prof.muaythai.piloto@example.com','prof.tkd.piloto@example.com');
 
-  -- As 3 academias piloto: mesmos alunos e dados, cada uma com seu plano
+  -- As 2 academias piloto (Básico e Completo): mesmos alunos e dados, cada uma com seu plano
   perform criar_piloto('piloto-completo',      'Piloto Completo',      'completo',      '#7c3aed', '{"modo":"escuro","fonte":"esportiva"}', true);
-  perform criar_piloto('piloto-intermediario', 'Piloto Intermediário', 'intermediario', '#0d9488', '{"modo":"escuro","fonte":"simples"}',   false);
-  perform criar_piloto('piloto-base',          'Piloto Base',          'base',          '#2563eb', '{"modo":"claro","fonte":"simples"}',    false);
-  -- O plano Base não tem mensalidades: tira esses dados do Piloto Base
+  perform criar_piloto('piloto-base',          'Piloto Básico',        'base',          '#2563eb', '{"modo":"claro","fonte":"simples"}',    false);
+  -- O plano Básico não tem mensalidades: tira esses dados do Piloto Básico
   delete from cobrancas   where academia_id in (select id from academias where slug = 'piloto-base');
   delete from assinaturas where membro_id in (select m.id from membros m join academias a on a.id = m.academia_id where a.slug = 'piloto-base');
   delete from planos      where academia_id in (select id from academias where slug = 'piloto-base');

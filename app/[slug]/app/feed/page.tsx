@@ -26,7 +26,7 @@ function duracao(arq: File): Promise<number> {
 // Feed da academia: fotos e vídeos dos treinos, curtidas, marcações e download
 export default function Feed() {
   const ctx = useCtx();
-  const podeVideo = liberado(ctx.academia.plano, "feed_video");
+  const podeVideo = liberado(ctx.academia, "feed_video");
   const sb = supabaseNavegador();
   const [posts, setPosts] = useState<any[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});

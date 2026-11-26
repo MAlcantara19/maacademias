@@ -11,7 +11,8 @@ import { QR } from "@/components/QR";
 function Conteudo() {
   const router = useRouter();
   const params = useSearchParams();
-  const [planoId, setPlanoId] = useState(params.get("plano") || "");
+  // link antigo do Intermediário abre o Completo
+  const [planoId, setPlanoId] = useState(() => { const p = params.get("plano") || ""; return p === "intermediario" ? "completo" : p; });
   const plano = PLANOS.find((p) => p.id === planoId);
   const senha = process.env.NEXT_PUBLIC_DEMO_SENHA || "";
   const [erro, setErro] = useState("");
@@ -47,7 +48,7 @@ function Conteudo() {
       <h1 className="text-4xl font-extrabold">Demonstração</h1>
       <p className="text-suave">Veja o app por dentro, do jeito que cada pessoa vê. Os dados são de exemplo.</p>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         {PLANOS.map((p) => (
           <button key={p.id} onClick={() => setPlanoId(p.id)} className="rounded-2xl border-2 p-3 text-left"
             style={{ borderColor: planoId === p.id ? "var(--cor)" : "var(--color-linha)", background: planoId === p.id ? "color-mix(in srgb, var(--cor) 15%, transparent)" : undefined }}>

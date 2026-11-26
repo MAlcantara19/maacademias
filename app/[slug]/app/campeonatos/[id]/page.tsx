@@ -124,7 +124,7 @@ export default function Campeonato({ params }: { params: Promise<{ id: string }>
   }
 
   const futuro = new Date(ev.inicio) > new Date();
-  const completo = liberado(ctx.academia.plano, "campeonatos_completo");
+  const completo = liberado(ctx.academia, "campeonatos_completo");
 
   return (
     <div className="space-y-5">
