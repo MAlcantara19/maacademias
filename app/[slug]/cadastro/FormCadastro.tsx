@@ -69,12 +69,12 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
 
   // o que falta, por etapa (as mesmas regras do cadastro completo)
   const faltaAluno = [
-    !f.nome?.trim() && "nome", !f.nascimento && "nascimento", !cpfValido(f.cpf) && "CPF válido do aluno",
+    !f.nome?.trim() && "nome", !f.nascimento && "nascimento", !!f.cpf && !cpfValido(f.cpf) && "CPF do aluno (está inválido: confira ou deixe em branco)",
     !menor && !f.email?.trim() && "e-mail", !menor && !f.telefone && "WhatsApp",
     !end.rua && "rua", !end.cidade && "cidade",
   ].filter(Boolean) as string[];
   const faltaResp = menor ? [
-    !r.nome?.trim() && "nome do responsável", !cpfValido(r.cpf) && "CPF válido do responsável", !r.parentesco && "parentesco",
+    !r.nome?.trim() && "nome do responsável", !!r.cpf && !cpfValido(r.cpf) && "CPF do responsável (está inválido: confira ou deixe em branco)", !r.parentesco && "parentesco",
     !r.telefone && "WhatsApp do responsável", !r.email?.trim() && "e-mail do responsável",
   ].filter(Boolean) as string[] : [];
   const faltaSaude = [!emerg.contato_emergencia_tel && "telefone de emergência"].filter(Boolean) as string[];
@@ -110,7 +110,7 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
         const arquivo = await subir(sid, pdf ? d.arq : await comprimir(d.arq, 1800, 0.8), `${i}-${d.tipo}.${pdf ? "pdf" : "jpg"}`);
         documentos.push({ tipo: d.tipo, nome: d.arq.name, arquivo });
       }
-      const base = { assinante_nome: assinanteNome.trim(), assinante_cpf: assinanteCpf.replace(/\D/g, ""), papel: menor ? "responsavel" : "aluno", assinatura };
+      const base = { assinante_nome: assinanteNome.trim(), assinante_cpf: (assinanteCpf || "").replace(/\D/g, "") || null, papel: menor ? "responsavel" : "aluno", assinatura };
       const lista = termos.filter((t) => t.id !== "ciencia_menor" && t.id !== "imagem" && aceites[t.id])
         .map((t) => ({ ...base, termo: t.id, aceito: true, texto_hash: hashTexto(textoDoTermo(t, academia)) }));
       lista.push({ ...base, termo: "imagem", aceito: imagem === "sim", texto_hash: hashTexto(textoDoTermo(TERMOS.find((t) => t.id === "imagem")!, academia)) });
@@ -118,8 +118,8 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
         termo: "ciencia_menor", aceito: true, texto_hash: hashTexto(textoDoTermo(TERMOS.find((t) => t.id === "ciencia_menor")!, academia)) });
       const endereco = [end.rua && `${end.rua}${end.numero ? `, ${end.numero}` : ""}`, end.complemento, end.bairro, end.cidade && `${end.cidade}${end.uf ? `/${end.uf}` : ""}`, end.cep && `CEP ${end.cep}`].filter(Boolean).join(" - ");
       const dados = {
-        cpf: f.cpf.replace(/\D/g, ""), rg: f.rg || null, telefone: f.telefone || null, endereco, endereco_detalhe: end, experiencia: f.experiencia || null,
-        responsavel: menor ? { nome: r.nome, cpf: r.cpf.replace(/\D/g, ""), rg: r.rg || null, nascimento: r.nascimento || null, parentesco: r.parentesco, endereco: r.endereco_igual ? endereco : r.endereco || null } : null,
+        cpf: (f.cpf || "").replace(/\D/g, ""), rg: f.rg || null, telefone: f.telefone || null, endereco, endereco_detalhe: end, experiencia: f.experiencia || null,
+        responsavel: menor ? { nome: r.nome, cpf: (r.cpf || "").replace(/\D/g, ""), rg: r.rg || null, nascimento: r.nascimento || null, parentesco: r.parentesco, endereco: r.endereco_igual ? endereco : r.endereco || null } : null,
         autorizados: menor ? aut.filter((a) => a.nome?.trim()) : [],
         saude, emergencia_nome: emerg.contato_emergencia_nome || null, emergencia_tel: emerg.contato_emergencia_tel,
         termos: lista, documentos, navegador: navigator.userAgent.slice(0, 150),
@@ -169,7 +169,7 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
           <div><label className="rotulo">Sexo</label>
             <select className="campo" value={f.sexo} onChange={(e) => muda("sexo", e.target.value)}><option value="M">Masculino</option><option value="F">Feminino</option></select>
           </div>
-          <div><label className="rotulo">CPF do aluno *</label><input className="campo" inputMode="numeric" placeholder="000.000.000-00" value={mascaraCpf(f.cpf)} onChange={(e) => muda("cpf", e.target.value.replace(/\D/g, ""))} /></div>
+          <div><label className="rotulo">CPF do aluno (opcional)</label><input className="campo" inputMode="numeric" placeholder="000.000.000-00" value={mascaraCpf(f.cpf)} onChange={(e) => muda("cpf", e.target.value.replace(/\D/g, ""))} /></div>
           <div><label className="rotulo">RG (opcional)</label><input className="campo" value={f.rg || ""} onChange={(e) => muda("rg", e.target.value)} /></div>
         </div>
         {f.cpf?.length === 11 && !cpfValido(f.cpf) && <p className="text-xs text-erro">CPF inválido</p>}
@@ -214,7 +214,7 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
         <Etapa n={2} titulo="Responsável legal" ok={!faltaResp.length}>
           <div><label className="rotulo">Nome completo *</label><input className="campo" value={r.nome || ""} onChange={(e) => mudaR("nome", e.target.value)} /></div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div><label className="rotulo">CPF *</label><input className="campo" inputMode="numeric" placeholder="000.000.000-00" value={mascaraCpf(r.cpf)} onChange={(e) => mudaR("cpf", e.target.value.replace(/\D/g, ""))} /></div>
+            <div><label className="rotulo">CPF (opcional)</label><input className="campo" inputMode="numeric" placeholder="000.000.000-00" value={mascaraCpf(r.cpf)} onChange={(e) => mudaR("cpf", e.target.value.replace(/\D/g, ""))} /></div>
             <div><label className="rotulo">RG ou documento oficial</label><input className="campo" value={r.rg || ""} onChange={(e) => mudaR("rg", e.target.value)} /></div>
             <div><label className="rotulo">Nascimento</label><input type="date" className="campo" value={r.nascimento || ""} onChange={(e) => mudaR("nascimento", e.target.value)} /></div>
             <div><label className="rotulo">Parentesco *</label>

@@ -2,6 +2,8 @@
 
 // Versões do banco (arquivos supabase/ATUALIZAR-xx.sql). grande = mexe em muita coisa: baixe o backup antes.
 export const VERSOES_BANCO: { versao: number; titulo: string; grande?: boolean }[] = [
+  { versao: 30, titulo: "CPF opcional no cadastro e fila de graduação" },
+  { versao: 29, titulo: "Categorias de peso do judô 2026, judogi e faixa" },
   { versao: 28, titulo: "Dois planos (Básico e Completo) e chavinhas de recursos por academia" },
   { versao: 27, titulo: "Ferramentas do master: erros agrupados, saúde das academias, uso do Supabase, manutenção e histórico" },
   { versao: 26, titulo: "Painel do master: versão do banco, data dos pilotos e alerta de erro" },
@@ -35,6 +37,20 @@ export const VERSAO_BANCO_ATUAL = VERSOES_BANCO[0].versao;
 
 // Novidades para mostrar às academias (página /novidades)
 export const NOVIDADES: { data: string; titulo: string; itens: string[] }[] = [
+  { data: "2026-11-26", titulo: "Mais simples para começar", itens: [
+    "Academia nova: comece em 3 passos (dados, modalidade com as faixas prontas e a primeira turma)",
+    "Menu da academia em blocos: Tatame, Alunos, Dinheiro, Competição e Academia",
+    "Cadastro do aluno: só o nome é obrigatório (CPF virou opcional)",
+    "Chamada sem internet: abre mesmo sem sinal e envia sozinha quando a internet voltar",
+    "Relatório de impacto agora mostra os bairros atendidos",
+    "Planos: Básico R$ 19,99 e Completo R$ 69,99",
+  ] },
+  { data: "2026-11-26", titulo: "Categorias do judô, judogi e faixa", itens: [
+    "Tabela oficial de pesos do judô 2026 (Sub-9 ao Veterano 3) já carregada nas modalidades de judô",
+    "Na ficha: categoria do atleta, quanto pode ganhar e quanto falta para descer (o ideal é ficar 2 kg abaixo do limite)",
+    "Tamanho do judogi e da faixa de cada aluno, com “ficou bom? grande? curto?” e ⚠️ depois de 3 meses sem conferir",
+    "Alunos → 📏 Tamanhos e pedidos: tabela com colunas à escolha, resumo por tamanho e download em PDF ou imagem",
+  ] },
   { data: "2026-11-26", titulo: "Chamada por voz mais esperta e planos mais simples", itens: [
     "Chamada por voz: fale os nomes em qualquer ordem, vários seguidos",
     "Vale primeiro nome + sobrenome (João Pedro, João Silva), apelido e grafias parecidas (Kauã/Cauã, Thiago/Tiago)",

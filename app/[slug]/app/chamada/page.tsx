@@ -15,7 +15,7 @@ import { Tour } from "@/components/Tour";
 import { minhasTurmas } from "@/lib/turmas";
 import { liberado } from "@/lib/planos";
 import { reconhecer, rostosDaFoto } from "@/lib/rosto";
-import { enfileirar, enviarFila, lerFila } from "@/lib/filaChamada";
+import { enfileirar, enviarFila, lerCopia, lerFila, guardarCopia } from "@/lib/filaChamada";
 import { prepararVoz, quemFoiFalado } from "@/lib/vozChamada";
 
 function Chamada() {
@@ -84,7 +84,10 @@ function Chamada() {
   useEffect(() => {
     sb.from("turmas").select("id, nome, professor_id, modalidade_id, modalidades(nome, cor), horarios(*)")
       .eq("academia_id", ctx.academia.id).eq("ativa", true).order("nome")
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        // sem internet: usa a última lista de turmas guardada no aparelho
+        if (error || !data) data = lerCopia(ctx.academia.id, "turmas") || [];
+        else guardarCopia(ctx.academia.id, "turmas", data);
         const l = minhasTurmas(ctx, data || []).sort((a: any, b: any) => Number(b.professor_id === ctx.professorId) - Number(a.professor_id === ctx.professorId));
         setTurmas(l);
         if (!turmaId && l[0]) setTurmaId(l[0].id);
@@ -116,11 +119,23 @@ function Chamada() {
         sb.from("planos_aula").select("*").eq("turma_id", turmaId).eq("data", data).limit(1),
         h ? sb.from("aulas").select("*").eq("turma_id", turmaId).eq("data", data).eq("hora_inicio", h.hora_inicio).maybeSingle() : Promise.resolve({ data: null }),
       ]);
+      // sem internet: abre com a última lista desta turma guardada no aparelho (a chamada vai para a fila)
+      if (!lista) {
+        const c = lerCopia(ctx.academia.id, "turma:" + turmaId);
+        if (c) { setAlunos(c.lista || []); setNomes(c.nomes || {}); setPerfisDe(c.perfis || {}); setIdades(c.idades || {}); }
+        else setAlunos([]);
+        return;
+      }
       setAlunos(lista || []);
       // nomes e apelidos para a chamada por voz
       const ids = (lista || []).map((x: any) => x.membro_id);
       if (ids.length) {
         const { data: pn } = await sb.from("painel_alunos").select("membro_id, perfil_id, nome, apelido, idade, whatsapp, nascimento").in("membro_id", ids);
+        guardarCopia(ctx.academia.id, "turma:" + turmaId, {
+          lista, nomes: Object.fromEntries((pn || []).map((x: any) => [x.membro_id, [x.nome, x.apelido].filter(Boolean)])),
+          perfis: Object.fromEntries((pn || []).map((x: any) => [x.membro_id, x.perfil_id])),
+          idades: Object.fromEntries((pn || []).map((x: any) => [x.membro_id, x.idade ?? null])),
+        });
         setNomes(Object.fromEntries((pn || []).map((x: any) => [x.membro_id, [x.nome, x.apelido].filter(Boolean)])));
         setPerfisDe(Object.fromEntries((pn || []).map((x: any) => [x.membro_id, x.perfil_id])));
         setIdades(Object.fromEntries((pn || []).map((x: any) => [x.membro_id, x.idade ?? null])));

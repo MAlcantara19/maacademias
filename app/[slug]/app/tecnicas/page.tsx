@@ -6,6 +6,7 @@ import { supabaseNavegador } from "@/lib/supabase/client";
 import { CLASSIFICACOES, GRUPOS, corConjunto, nomeGrupo, ordemGrupo } from "@/lib/tecnicas";
 import { Faixa } from "@/components/Faixa";
 import { BotaoFalar } from "@/components/Falar";
+import { FichasDrive } from "@/components/FichasDrive";
 
 // Banco de técnicas por faixa: a "matéria" de cada exame
 export default function Tecnicas() {
@@ -22,6 +23,7 @@ export default function Tecnicas() {
   const [relacoes, setRelacoes] = useState<any[]>([]);
   const [novaRel, setNovaRel] = useState<any>({ tipo: "combinacao", alvo: "" });
   const [msg, setMsg] = useState("");
+  const [drive, setDrive] = useState(false);
 
   useEffect(() => {
     sb.from("modalidades").select("id, nome, graduacoes, cores_graduacoes").eq("academia_id", ctx.academia.id).eq("ativa", true).order("ordem")
@@ -112,7 +114,9 @@ export default function Tecnicas() {
         <div className="space-y-2 px-3 pb-3 text-sm">
           {t.imagem_url && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={t.imagem_url} alt={t.nome} className="max-h-72 rounded-lg" />
+            <a href={String(t.imagem_url).replace("sz=w1000", "sz=w2000")} target="_blank" rel="noreferrer" title="Abrir a ficha grande">
+              <img src={t.imagem_url} alt={`Ficha: ${t.nome}`} className="max-h-96 w-full rounded-lg bg-white object-contain" loading="lazy" />
+            </a>
           )}
           {(t.conjunto || t.classificacao) && <p className="text-xs text-suave">{[t.conjunto, CLASSIFICACOES[t.classificacao]].filter(Boolean).join(" · ")}</p>}
           {t.descricao && <p className="text-suave">{t.descricao}</p>}
@@ -168,6 +172,7 @@ export default function Tecnicas() {
             <button className="btn-sec" onClick={() => setCsv("")}>Importar lista</button>
             <Link className="btn-sec" href={`${base}/tecnicas/exame`}>Exame de faixa</Link>
             <Link className="btn-sec" href={`${base}/tecnicas/roleta`}>🎯 Roleta</Link>
+            {ctx.admin && <button className="btn-sec" onClick={() => setDrive(!drive)}>📥 Fichas do Drive</button>}
             {ctx.admin && <button className="btn-sec" onClick={abrirCopia}>Copiar para outra academia</button>}
           </div>
         )}
@@ -194,6 +199,7 @@ export default function Tecnicas() {
         </section>
       )}
 
+      {drive && ctx.admin && <FichasDrive tecnicas={lista} onPronto={carregar} onFechar={() => setDrive(false)} />}
       {csv !== null && (
         <section className="space-y-2 rounded-2xl border border-linha bg-painel p-4">
           <p className="font-semibold">Importar técnicas para {mod?.nome}</p>

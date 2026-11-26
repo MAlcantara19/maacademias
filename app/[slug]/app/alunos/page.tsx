@@ -87,6 +87,7 @@ function Lista() {
           <button className="btn" onClick={() => setNovo(true)}>Cadastrar aluno</button>
           <button className="btn-sec" onClick={() => setImportar(true)}>📥 Importar planilha</button>
           <Link className="btn-sec" href={`${base}/exame-lote`}>🎓 Exame em lote</Link>
+          {liberado(ctx.academia, "uniformes") && <Link className="btn-sec" href={`${base}/alunos/tamanhos`}>📏 Tamanhos e pedidos</Link>}
         </div>
       </div>
 

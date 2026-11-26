@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseNavegador } from "@/lib/supabase/client";
-import { PLANOS } from "@/lib/planos";
+import { PLANOS, precoBR } from "@/lib/planos";
 import { PERFIS_DEMO } from "@/lib/demo";
 import { QR } from "@/components/QR";
 
@@ -53,7 +53,7 @@ function Conteudo() {
           <button key={p.id} onClick={() => setPlanoId(p.id)} className="rounded-2xl border-2 p-3 text-left"
             style={{ borderColor: planoId === p.id ? "var(--cor)" : "var(--color-linha)", background: planoId === p.id ? "color-mix(in srgb, var(--cor) 15%, transparent)" : undefined }}>
             <span className="block font-bold">{p.nome}</span>
-            <span className="text-xs text-suave">R$ {p.preco}/mês</span>
+            <span className="text-xs text-suave">R$ {precoBR(p.preco)}/mês</span>
           </button>
         ))}
       </div>

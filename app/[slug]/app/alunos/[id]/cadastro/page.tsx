@@ -156,18 +156,18 @@ function DadosPessoais({ p, setP, grad, recarregar }: any) {
     setMsg(error ? error.message : "Dados salvos."); if (!error) recarregar();
   }
 
-  const ok = !!(p.nascimento && p.cpf && (e.rua || p.endereco));
+  const ok = !!(p.nascimento && (e.rua || p.endereco));
   return (
     <Etapa n={1} titulo="Dados pessoais" ok={ok} aberta={!ok}>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2"><label className="rotulo">Nome completo *</label><input className="campo" value={p.nome || ""} onChange={(x) => muda("nome", x.target.value)} /></div>
         <div><label className="rotulo">Apelido</label><input className="campo" value={p.apelido || ""} onChange={(x) => muda("apelido", x.target.value)} /></div>
         <div>
-          <label className="rotulo">CPF *</label>
+          <label className="rotulo">CPF (opcional)</label>
           <input className="campo" inputMode="numeric" placeholder="000.000.000-00" value={mascaraCpf(p.cpf)} onChange={(x) => muda("cpf", x.target.value.replace(/\D/g, ""))} />
           {p.cpf && p.cpf.length === 11 && !cpfValido(p.cpf) && <p className="text-xs text-erro">CPF inválido</p>}
         </div>
-        <div><label className="rotulo">Data de nascimento *</label><input className="campo" type="date" value={p.nascimento || ""} onChange={(x) => muda("nascimento", x.target.value)} /></div>
+        <div><label className="rotulo">Data de nascimento</label><input className="campo" type="date" value={p.nascimento || ""} onChange={(x) => muda("nascimento", x.target.value)} /></div>
         <div>
           <label className="rotulo">Sexo</label>
           <select className="campo" value={p.sexo || ""} onChange={(x) => muda("sexo", x.target.value)}><option value="">—</option><option value="M">Masculino</option><option value="F">Feminino</option></select>
@@ -216,9 +216,9 @@ function Responsavel({ aluno, resp, recarregar, ok }: any) {
 
   async function salvar() {
     if (!f.nome?.trim() || !f.parentesco || !f.telefone) return setMsg("Preencha nome, grau de parentesco e WhatsApp do responsável.");
-    if (!f.cpf || !cpfValido(f.cpf)) return setMsg("Informe um CPF válido do responsável.");
+    if (f.cpf && !cpfValido(f.cpf)) return setMsg("CPF do responsável inválido. Confira os números (ou deixe em branco).");
     const dados = {
-      nome: f.nome.trim(), cpf: f.cpf.replace(/\D/g, ""), rg: f.rg || null, nascimento: f.nascimento || null,
+      nome: f.nome.trim(), cpf: f.cpf ? f.cpf.replace(/\D/g, "") : null, rg: f.rg || null, nascimento: f.nascimento || null,
       telefone: f.telefone, email: f.email || null, endereco: f.endereco_igual ? aluno.endereco : f.endereco || null,
     };
     let respId = atual?.responsavel_id;
@@ -244,7 +244,7 @@ function Responsavel({ aluno, resp, recarregar, ok }: any) {
       <p className="text-sm text-suave">Obrigatório para menores de 18 anos.{tutor ? " Como não é mãe nem pai, envie também o documento de guarda ou tutela (etapa Documentos)." : ""}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2"><label className="rotulo">Nome completo *</label><input className="campo" value={f.nome || ""} onChange={(x) => muda("nome", x.target.value)} /></div>
-        <div><label className="rotulo">CPF *</label><input className="campo" inputMode="numeric" placeholder="000.000.000-00" value={mascaraCpf(f.cpf)} onChange={(x) => muda("cpf", x.target.value.replace(/\D/g, ""))} /></div>
+        <div><label className="rotulo">CPF (opcional)</label><input className="campo" inputMode="numeric" placeholder="000.000.000-00" value={mascaraCpf(f.cpf)} onChange={(x) => muda("cpf", x.target.value.replace(/\D/g, ""))} /></div>
         <div><label className="rotulo">RG ou documento oficial</label><input className="campo" value={f.rg || ""} onChange={(x) => muda("rg", x.target.value)} /></div>
         <div><label className="rotulo">Data de nascimento</label><input className="campo" type="date" value={f.nascimento || ""} onChange={(x) => muda("nascimento", x.target.value)} /></div>
         <div>
@@ -316,12 +316,13 @@ function Termos({ aluno, menor, resp, ass, recarregar, n, ok }: any) {
   async function assinar() {
     const escolhidos = lista.filter((t) => t.id !== "ciencia_menor" && t.id !== "imagem" && marcados[t.id]);
     if (!escolhidos.length && !imagem && !pngMenor) return setMsg("Marque os termos que vai aceitar.");
-    if (!assinante.nome.trim() || !cpfValido(assinante.cpf)) return setMsg(`Informe o nome e um CPF válido de quem assina${menor ? " (o responsável)" : ""}.`);
+    if (!assinante.nome.trim()) return setMsg(`Informe o nome de quem assina${menor ? " (o responsável)" : ""}.`);
+    if (assinante.cpf && !cpfValido(assinante.cpf)) return setMsg("CPF de quem assina inválido. Confira os números (ou deixe em branco).");
     if (!png) return setMsg("Faça a assinatura no quadro.");
     setSalvando(true); setMsg("");
     const caminho = await enviar(png, "assinatura");
     if (!caminho) { setSalvando(false); return setMsg("Não consegui salvar a assinatura. Tente de novo."); }
-    const base = { academia_id: ctx.academia.id, perfil_id: aluno.id, assinante_nome: assinante.nome.trim(), assinante_cpf: assinante.cpf.replace(/\D/g, ""),
+    const base = { academia_id: ctx.academia.id, perfil_id: aluno.id, assinante_nome: assinante.nome.trim(), assinante_cpf: (assinante.cpf || "").replace(/\D/g, "") || null,
       assinante_papel: menor ? "responsavel" : "aluno", assinatura: caminho, navegador: navigator.userAgent.slice(0, 150) };
     const linhas: any[] = escolhidos.map((t) => ({ ...base, termo: t.id, aceito: true, texto_hash: hashTexto(textoDoTermo(t, ctx.academia)) }));
     if (imagem) linhas.push({ ...base, termo: "imagem", aceito: imagem === "sim", texto_hash: hashTexto(textoDoTermo(TERMOS.find((t) => t.id === "imagem")!, ctx.academia)) });
@@ -372,7 +373,7 @@ function Termos({ aluno, menor, resp, ass, recarregar, n, ok }: any) {
       {pendentes.length > 0 && <button type="button" className="btn-sec text-sm" onClick={() => setMarcados(Object.fromEntries(pendentes.map((t) => [t.id, true])))}>Marcar todos os pendentes</button>}
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label className="rotulo">Quem assina {menor ? "(responsável)" : ""}</label><input className="campo" value={assinante.nome} onChange={(x) => setAssinante({ ...assinante, nome: x.target.value })} /></div>
-        <div><label className="rotulo">CPF de quem assina</label><input className="campo" inputMode="numeric" value={mascaraCpf(assinante.cpf)} onChange={(x) => setAssinante({ ...assinante, cpf: x.target.value.replace(/\D/g, "") })} /></div>
+        <div><label className="rotulo">CPF de quem assina (opcional)</label><input className="campo" inputMode="numeric" value={mascaraCpf(assinante.cpf)} onChange={(x) => setAssinante({ ...assinante, cpf: x.target.value.replace(/\D/g, "") })} /></div>
       </div>
       <AssinaturaPad onChange={setPng} />
       {msg && <p className="text-sm text-alerta">{msg}</p>}

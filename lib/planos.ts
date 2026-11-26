@@ -17,7 +17,7 @@ const SO_CHAVINHA = 99; // não vem em plano nenhum: só o master liga na academ
 export const MINIMO: Record<string, number> = {
   // Básico (1): o dia a dia do tatame
   sobre: 1, calendario: 1, avisos: 1, carteirinha: 1, aula_experimental: 1, cadastro_online: 1, feedback: 1,
-  feed: 1, galeria: 1, notificacoes: 1, pre_checkin: 1, pendencias: 1, ausencias: 1, materiais: 1, chamada_voz: 1,
+  feed: 1, galeria: 1, notificacoes: 1, pre_checkin: 1, pendencias: 1, ausencias: 1, materiais: 1, chamada_voz: 1, uniformes: 1,
   // Completo (2): dinheiro, evolução e competição
   chamada_qr: 2, mensalidades: 2, recibo: 2, despesas: 2, peso: 2, aviso_falta: 2,
   ranking: 2, relatorio: 2, campeonatos: 2, historico_graduacao: 2, backup: 2, contrato: 2, propaganda: 2,
@@ -25,6 +25,8 @@ export const MINIMO: Record<string, number> = {
   totem: 2, feed_video: 2, carteirinha_completa: 2, campeonatos_completo: 2, titulos: 2, indicacoes: 2, pix_automatico: 2,
   // Só pela chavinha (precisa de autorização de imagem de cada aluno/responsável)
   chamada_facial: SO_CHAVINHA,
+  // Novidades em teste: o master liga por academia (quem não quer, nem vê)
+  fila_graduacao: SO_CHAVINHA, passaporte: SO_CHAVINHA,
 };
 
 // Nome de cada recurso, para as chavinhas do master
@@ -46,13 +48,16 @@ export const RECURSOS: { id: string; nome: string }[] = [
   { id: "campeonatos_completo", nome: "Campeonatos: pesagem e ficha em PDF" },
   { id: "historico_graduacao", nome: "Histórico de faixas" },
   { id: "certificado", nome: "Certificado de graduação" },
-  { id: "peso", nome: "Peso e altura com gráfico" },
+  { id: "peso", nome: "Peso, altura e categoria de peso" },
+  { id: "uniformes", nome: "Judogi e faixa (tamanhos e pedidos)" },
   { id: "aviso_falta", nome: "Aviso de falta" },
   { id: "carteirinha_modelos", nome: "Carteirinha: modelos e cores" },
   { id: "carteirinha_completa", nome: "Carteirinha: foto de fundo e verso" },
   { id: "feed_video", nome: "Vídeos no feed" },
   { id: "indicacoes", nome: "Indique um amigo" },
   { id: "propaganda", nome: "Propagandas" },
+  { id: "fila_graduacao", nome: "🧪 Fila de graduação (quanto falta para a próxima faixa)" },
+  { id: "passaporte", nome: "🧪 Passaporte do atleta (histórico para levar a outro professor)" },
 ];
 
 type Alvo = string | null | undefined | { plano?: string | null; recursos?: Record<string, boolean> | null };
@@ -81,18 +86,18 @@ export function planoMinimoNome(funcao: string) {
 
 export const PLANOS = [
   {
-    id: "base", nome: "Básico", preco: 29, slugDemo: "piloto-base", destaque: false,
+    id: "base", nome: "Básico", preco: 19.99, slugDemo: "piloto-base", destaque: false,
     frase: "Para largar o caderno e organizar o tatame.",
     itens: ["Alunos, turmas, horários e calendário", "Chamada por toque, chamada rápida e por voz", "Ficha do aluno: tempo de academia e faixa atual",
       "Carteirinha digital", "Pendências e ausências", "Feed de fotos do treino", "Pré-check-in (“vou na aula”)",
-      "Avisos e notificações no celular", "Página da academia com WhatsApp"],
+      "Avisos e notificações no celular", "Página da academia com WhatsApp", "Judogi e faixa: tamanhos e tabela para pedidos"],
   },
   {
-    id: "completo", nome: "Completo", preco: 79, slugDemo: "piloto-completo", destaque: true,
+    id: "completo", nome: "Completo", preco: 69.99, slugDemo: "piloto-completo", destaque: true,
     frase: "Para cuidar do dinheiro, da evolução e das competições.",
     itens: ["Tudo do Básico", "Mensalidades com Pix (multa e juros automáticos)", "Comprovante pelo app, recibo e despesas",
       "Check-in por QR Code e modo totem", "Ranking, títulos e relatório do mês", "Campeonatos: inscritos, pesagem, lembretes e ficha em PDF",
-      "Histórico de faixas e certificado", "Peso e altura com gráfico e aviso de falta", "Contrato, backup e indique um amigo", "Vídeos curtos no feed (até 30 s)"],
+      "Histórico de faixas e certificado", "Peso, altura e categoria de peso (judô 2026)", "Aviso de falta", "Contrato, backup e indique um amigo", "Vídeos curtos no feed (até 30 s)"],
   },
 ] as const;
 
@@ -110,4 +115,6 @@ export const ROTULO_PLANO: Record<string, string> = {
   base: "Básico", completo: "Completo", fundador: "Fundador", social: "Projeto social", exclusivo: "Exclusivo",
 };
 export const rotuloPlano = (p?: string | null) => ROTULO_PLANO[p || "base"] || (NIVEL[p || ""] === 2 ? "Completo" : "Básico");
-export const PRECO_PLANO: Record<string, number> = { base: 29, completo: 79, fundador: 29, social: 0, exclusivo: 0 };
+export const PRECO_PLANO: Record<string, number> = { base: 19.99, completo: 69.99, fundador: 29, social: 0, exclusivo: 0 };
+// 19.99 → "19,99"
+export const precoBR = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });

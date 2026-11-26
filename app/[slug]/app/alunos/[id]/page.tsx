@@ -12,6 +12,9 @@ import { Avatar } from "@/components/Avatar";
 import { Faixa } from "@/components/Faixa";
 import { Barra } from "@/components/Grafico";
 import { ComparaPeso } from "@/components/ComparaPeso";
+import { CategoriaPeso } from "@/components/CategoriaPeso";
+import { Uniformes } from "@/components/Uniformes";
+import { ProximaFaixa } from "@/components/FilaGraduacao";
 import { CadastroRosto } from "@/components/CadastroRosto";
 import { MeusCampeonatos } from "@/components/MeusCampeonatos";
 import { FichaSaude } from "@/components/FichaSaude";
@@ -225,6 +228,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
                 <a className="btn-sec text-sm" target="_blank" href={whatsapp(a.whatsapp, `Oi! Aqui é da ${ctx.academia.nome}. O cadastro de ${primeiroNome(a.nome)} ainda tem pendências:\n${x.cadastro.pendencias.map((p: string) => `• ${p}`).join("\n")}\n\nDá para completar pelo app: ${window.location.origin}${base}/alunos/${id}/cadastro`) || undefined}>📲 Avisar</a>
               )}
               <Link className="btn-sec text-sm" href={`${base}/alunos/${id}/cadastro`}>📋 {x.cadastro.completo ? "Ver cadastro" : "Completar cadastro"}</Link>
+              {liberado(ctx.academia, "passaporte") && <Link className="btn-sec text-sm" href={`${base}/alunos/${id}/passaporte`}>🛂 Passaporte</Link>}
             </span>
           </div>
         )}
@@ -297,8 +301,17 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
           )}
           <p className="numero text-5xl font-bold">{ultimoPeso ? `${Number(ultimoPeso.peso_kg)} kg` : "—"}</p>
           <p className="mb-3 text-sm text-suave">{ultimoPeso ? `em ${dataBR(ultimoPeso.data)}` : "Nenhum peso registrado"}</p>
+          <CategoriaPeso membroId={id} peso={ultimoPeso ? Number(ultimoPeso.peso_kg) : null} />
           <ComparaPeso medidas={(x.medidas || []).filter((m: any) => m.peso_kg)} membroId={id} />
         </Bloco>}
+
+        {/* Judogi e faixa */}
+        {liberado(ctx.academia, "uniformes") && <Bloco titulo="🥋 Judogi e faixa">
+          <Uniformes membroId={id} perfilId={ctx.perfil?.id} podeEditar={ctx.equipe} podeAvisar={meu} />
+        </Bloco>}
+
+        {/* Fila de graduação (chavinha) */}
+        {liberado(ctx.academia, "fila_graduacao") && <ProximaFaixa membroIds={[id]} />}
 
         {/* Graduação */}
         <Bloco titulo="Graduação" acao={ctx.equipe && <button className="btn-sec text-sm" onClick={() => setAberto(aberto === "grad" ? "" : "grad")}>Graduar</button>}>

@@ -469,27 +469,26 @@ begin
   end if;
 
   -- =================================================================
-  -- CLASSES DE IDADE E CATEGORIAS DE PESO (EXEMPLO — confira na federação)
+  -- JUDOGI E FAIXA (as crianças com mais de 3 meses sem conferir, para aparecer o ⚠️)
   -- =================================================================
-  insert into classes_idade (academia_id, modalidade_id, nome, idade_min, idade_max, ordem)
-    values (ac, mo_judo, 'Sub-15', 13, 14, 1) returning id into cl_s15;
-  insert into classes_idade (academia_id, modalidade_id, nome, idade_min, idade_max, ordem)
-    values (ac, mo_judo, 'Sub-18', 15, 17, 2);
-  insert into classes_idade (academia_id, modalidade_id, nome, idade_min, idade_max, ordem)
-    values (ac, mo_judo, 'Sub-21', 18, 20, 3) returning id into cl_s21;
-  insert into classes_idade (academia_id, modalidade_id, nome, idade_min, idade_max, ordem)
-    values (ac, mo_judo, 'Sênior', 21, null, 4) returning id into cl_sen;
+  insert into uniformes (membro_id, tipo, tamanho, data, avaliacao)
+  select c, 'judogi', (array['M1','M2','M2','M3'])[pos], hoje - 130, case when pos = 2 then 'curto' else 'bom' end
+    from unnest(criancas) with ordinality u(c, pos);
+  insert into uniformes (membro_id, tipo, tamanho, data, avaliacao)
+  select c, 'faixa', (array['2,20 m','2,40 m','2,40 m','2,60 m'])[pos], hoje - 40, 'bom'
+    from unnest(criancas) with ordinality u(c, pos);
+  insert into uniformes (membro_id, tipo, tamanho, data, avaliacao)
+  select a, 'judogi', (array['A1','A2','A3','A4'])[1 + pos % 4], hoje - (pos * 9), case when pos = 5 then 'largo' else 'bom' end
+    from unnest(alunos[1:16]) with ordinality u(a, pos);
+  insert into uniformes (membro_id, tipo, tamanho, data, avaliacao)
+  select a, 'faixa', (array['2,80 m','3,00 m','3,20 m'])[1 + pos % 3], hoje - (pos * 9), case when pos = 7 then 'comprido' else 'bom' end
+    from unnest(alunos[1:16]) with ordinality u(a, pos);
 
-  insert into categorias_peso (classe_id, sexo, nome, limite_kg, ordem)
-  select c, 'M', x.nome, x.lim, x.ord
-    from unnest(array[cl_s21, cl_sen]) c,
-         (values ('-60 kg',60,1),('-66 kg',66,2),('-73 kg',73,3),('-81 kg',81,4),
-                 ('-90 kg',90,5),('-100 kg',100,6),('+100 kg',null,7)) x(nome, lim, ord);
-  insert into categorias_peso (classe_id, sexo, nome, limite_kg, ordem)
-  select c, 'F', x.nome, x.lim, x.ord
-    from unnest(array[cl_s21, cl_sen]) c,
-         (values ('-48 kg',48,1),('-52 kg',52,2),('-57 kg',57,3),('-63 kg',63,4),
-                 ('-70 kg',70,5),('-78 kg',78,6),('+78 kg',null,7)) x(nome, lim, ord);
+  -- =================================================================
+  -- CLASSES DE IDADE E CATEGORIAS DE PESO
+  -- Judô: tabela oficial 2026 (Sub-9 ao Veterano 3), a mesma da ATUALIZAÇÃO 29
+  -- =================================================================
+  perform _carregar_judo_2026(mo_judo);
 
   -- Jiu-jitsu: classes simples de exemplo
   insert into classes_idade (academia_id, modalidade_id, nome, idade_min, idade_max, ordem)

@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { EXTRAS, PLANOS } from "@/lib/planos";
+import { EXTRAS, PLANOS, precoBR } from "@/lib/planos";
 import { Faixa } from "@/components/Faixa";
 import { BotaoWhats } from "@/components/BotaoWhats";
 
 export const metadata: Metadata = {
   title: "Planos e preços — MA Academias",
-  description: "Sistema para academias de luta: alunos, chamada, carteirinha, mensalidades com Pix e página da academia. A partir de R$ 29/mês.",
+  description: "Sistema para academias de luta: alunos, chamada, carteirinha, mensalidades com Pix e página da academia. A partir de R$ 19,99/mês.",
 };
 
 // Linha da comparação: [recurso, básico, completo]
@@ -59,7 +59,7 @@ export default function Planos() {
             {p.destaque && <span className="absolute -top-3 left-6 rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: "var(--cor)" }}>Mais escolhido</span>}
             <h2 className="text-3xl font-bold">{p.nome}</h2>
             <p className="text-sm text-suave">{p.frase}</p>
-            <p className="mt-4"><span className="numero text-5xl font-extrabold">R$ {p.preco}</span><span className="text-suave">/mês</span></p>
+            <p className="mt-4"><span className="numero text-5xl font-extrabold">R$ {precoBR(p.preco)}</span><span className="text-suave">/mês</span></p>
             <ul className="mt-4 flex-1 space-y-2 text-sm">{p.itens.map((i) => <li key={i}>✓ {i}</li>)}</ul>
             <div className="mt-6 grid gap-2">
               <Link href={`/demo?plano=${p.id}`} className="btn-sec w-full">👀 Ver o Piloto {p.nome} por dentro</Link>
@@ -79,7 +79,7 @@ export default function Planos() {
         <h2 className="mb-3 text-2xl font-bold">Compare os planos</h2>
         <table className="w-full min-w-[600px] text-sm">
           <thead>
-            <tr className="text-left text-suave"><th className="py-2">Recurso</th>{PLANOS.map((p) => <th key={p.id} className="text-center">{p.nome}<br /><span className="font-normal">R$ {p.preco}</span></th>)}</tr>
+            <tr className="text-left text-suave"><th className="py-2">Recurso</th>{PLANOS.map((p) => <th key={p.id} className="text-center">{p.nome}<br /><span className="font-normal">R$ {precoBR(p.preco)}</span></th>)}</tr>
           </thead>
           <tbody className="divide-y divide-linha">
             {COMPARA.map(([r, ...v]) => (

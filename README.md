@@ -310,6 +310,33 @@ O `piloto-academias.sql` pode ser rodado de novo a qualquer momento: ele recria 
 10. **Dependabot:** o arquivo `.github/dependabot.yml` já está no projeto. No GitHub, ative em Settings → Code security: “Dependabot alerts” e “Dependabot security updates”.
 
 
+## Atualização 33 (começo em 3 passos, menu em blocos, CPF opcional e novidades com chavinha)
+
+1. Rode `supabase/ATUALIZAR-30.sql` (precisa da 29 antes).
+2. **Preços:** Básico R$ 19,99 e Completo R$ 69,99 (`lib/planos.ts`; para mostrar, use `precoBR()`).
+3. **Cadastro:** só o nome é obrigatório. CPF do aluno, do responsável e de quem assina viraram opcionais (se preencher, o app confere).
+4. **Academia nova:** o início do admin mostra "Comece em 3 passos" (dados, modalidades com as faixas prontas e a primeira turma com horários).
+5. **Menu da equipe em blocos:** Tatame, Alunos, Dinheiro, Competição e Academia (`Casca.tsx`, campo `g` de cada item).
+6. **Master:** cada academia tem sua página (`/master/academias/[id]`) com as abas Resumo, Recursos, Cobrança e Dados. O calendário do master tem Lista e Mês.
+7. **Chamada sem internet:** o service worker guarda os arquivos do app e a tela da chamada; a lista de turmas e alunos fica no aparelho.
+   Sem sinal, a chamada abre com a última lista e as marcações vão para o sistema quando a internet voltar.
+8. **Novidades em teste (só pela chavinha do master, desligadas por padrão):**
+   - `fila_graduacao`: barra "faltam X aulas e Y meses" para aluno/responsável e "Quase prontos" para a equipe (usa as regras de Turmas e equipe).
+   - `passaporte`: Ficha do aluno → 🛂 Passaporte, com faixas, campeonatos e academias, e PDF para levar a outro professor.
+9. **Relatório de impacto** (projeto social): agora com os bairros atendidos.
+
+## Atualização 32 (categorias do judô, judogi e faixa)
+
+1. Rode `supabase/ATUALIZAR-29.sql` e depois, se quiser os exemplos, rode de novo `supabase/piloto-academias.sql`.
+2. **Tabela de pesos do judô 2026** (CBJ): Sub-9, Sub-11, Sub-13, Sub-15, Sub-18, Sub-21, Sênior e Veteranos 1-3, masculino e feminino.
+   Toda modalidade cujo nome começa com "Jud" ganha a tabela sozinha (também as criadas depois). Quem já tinha uma tabela própria não é tocado.
+   Para trocar a de uma academia pela oficial: `select usar_tabela_judo_2026('<id da modalidade>');`.
+3. **Ficha do aluno → Peso:** classe e categoria, quanto pode ganhar sem mudar, ⚠️ com menos de 2 kg de folga, e quanto perder para descer.
+4. **Ficha do aluno → 🥋 Judogi e faixa:** tamanho, data e "ficou bom / grande / largo / curto". ⚠️ após 90 dias sem conferir
+   ou quando não ficou bom. Aluno e responsável também podem avisar. Recurso `uniformes` (plano Básico, tem chavinha).
+5. **Alunos → 📏 Tamanhos e pedidos:** tabela da academia ou de uma turma, colunas à escolha (judogi e faixa logo depois do nome),
+   filtro "só quem precisa conferir", resumo por tamanho para o pedido e download em PDF ou imagem.
+
 ## Atualização 31 (chamada por voz e dois planos)
 
 1. Rode `supabase/ATUALIZAR-28.sql` e depois rode de novo `supabase/piloto-academias.sql` (ficam só 2 pilotos: `/piloto-base` = Básico e `/piloto-completo`).

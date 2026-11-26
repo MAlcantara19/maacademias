@@ -45,7 +45,7 @@ export default function Exportar() {
     setOcupado("impacto"); setMsg("Juntando os números…");
     try {
       const [{ data: al }, { data: fr }, { data: tu }, { data: gr }, { data: ins }, { data: posts }] = await Promise.all([
-        sb.from("painel_alunos").select("membro_id, idade, faixa_etaria, sexo, aluno_desde, saiu_em, ativo").eq("academia_id", acad),
+        sb.from("painel_alunos").select("membro_id, perfil_id, idade, faixa_etaria, sexo, aluno_desde, saiu_em, ativo").eq("academia_id", acad),
         sb.from("frequencia_aulas").select("turma_id, membro_id, aula_id, presente, justificada").eq("academia_id", acad).gte("data", de).lte("data", ate),
         sb.from("turmas").select("id, nome, ativa").eq("academia_id", acad),
         sb.from("graduacoes").select("faixa, data, membros!membro_id!inner(academia_id)").eq("membros.academia_id", acad).gte("data", de).lte("data", ate),
@@ -53,6 +53,13 @@ export default function Exportar() {
         fotos ? sb.from("posts").select("id, post_midias(tipo, url, miniatura)").eq("academia_id", acad).gte("criado_em", de).lte("criado_em", ate + "T23:59:59").order("criado_em", { ascending: false }).limit(20) : Promise.resolve({ data: [] as any[] }),
       ]);
       const atendidos = (al || []).filter((a: any) => (a.aluno_desde || "0") <= ate && (!a.saiu_em || a.saiu_em >= de));
+      // bairro de cada aluno atendido (do endereço do cadastro), para mostrar onde o projeto chega
+      const pids = atendidos.map((a: any) => a.perfil_id).filter(Boolean);
+      const bairroDe: Record<string, string> = {};
+      for (let i = 0; i < pids.length; i += 200) {
+        const { data: pf } = await sb.from("perfis").select("id, endereco_detalhe").in("id", pids.slice(i, i + 200));
+        for (const x of pf || []) { const b = String(x.endereco_detalhe?.bairro || "").trim(); if (b) bairroDe[x.id] = b.toLowerCase().replace(/\s+/g, " ").replace(/(^|\s)\S/g, (c: string) => c.toUpperCase()); }
+      }
       const novos = atendidos.filter((a: any) => a.aluno_desde && a.aluno_desde >= de);
       const l = fr || [];
       const aulas = new Set(l.map((x: any) => x.aula_id)).size;
@@ -61,6 +68,7 @@ export default function Exportar() {
       const conta = (arr: any[], k: (x: any) => string) => Object.entries(arr.reduce((m: any, x: any) => { const c = k(x) || "Não informado"; m[c] = (m[c] || 0) + 1; return m; }, {})).sort((a: any, b: any) => b[1] - a[1]) as [string, number][];
       const faixas = conta(atendidos, (a) => a.faixa_etaria);
       const sexo = conta(atendidos, (a) => (a.sexo === "F" ? "Feminino" : a.sexo === "M" ? "Masculino" : ""));
+      const bairros = Object.keys(bairroDe).length ? conta(atendidos, (a) => bairroDe[a.perfil_id] || "").slice(0, 12) : [];
       const porTurma = (tu || []).map((t: any) => {
         const x = l.filter((f: any) => f.turma_id === t.id);
         const pos = x.filter((f: any) => f.presente || !f.justificada).length;
@@ -104,6 +112,7 @@ export default function Exportar() {
       };
       barras("Faixa etária", faixas);
       barras("Sexo", sexo);
+      barras("Bairros", bairros);
       if (porTurma.length) {
         quebra(14 + porTurma.length * 6);
         doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text("Turmas / polos", L, y); y += 6;

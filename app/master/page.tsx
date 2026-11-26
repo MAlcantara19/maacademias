@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { Faixa } from "@/components/Faixa";
 import { dataHoraBR, dinheiro } from "@/lib/util";
-import { PRECO_PLANO, ROTULO_PLANO } from "@/lib/planos";
-import { ChavinhasRecursos } from "@/components/ChavinhasRecursos";
+import { PRECO_PLANO, ROTULO_PLANO, precoBR } from "@/lib/planos";
 import { PainelEntrega } from "@/components/PainelEntrega";
 import { EditorPlataforma } from "@/components/EditorPlataforma";
 import { AvisarNovidade, BackupGeral, DataPilotos, ErrosAbertos, ModoManutencao, SaudeAcademias, StatusIntegracoes, UsoSupabase, VersaoBanco } from "@/components/PainelSistema";
@@ -21,10 +20,8 @@ export default function Master() {
   const [extra, setExtra] = useState<Record<string, any>>({});
   const [agenda, setAgenda] = useState<any[]>([]);
   const [nova, setNova] = useState<any>(null);
-  const [editar, setEditar] = useState<any>(null);
   const [resetando, setResetando] = useState(false);
   const [msg, setMsg] = useState("");
-  const [uso, setUso] = useState<Record<string, any>>({});
   const [aba, setAba] = useState<"resumo" | "academias" | "sistema">("resumo");
   const [busca, setBusca] = useState("");
   const [verPilotos, setVerPilotos] = useState(false);
@@ -40,13 +37,11 @@ export default function Master() {
     const { data: m } = await sb.rpc("sou_master");
     setOk(!!m);
     if (!m) return;
-    const [{ data: r }, { data: ac }, { data: cal }, { data: uso }] = await Promise.all([
+    const [{ data: r }, { data: ac }, { data: cal }] = await Promise.all([
       sb.rpc("resumo_master"),
       sb.from("academias").select("*"), // inclui as chavinhas (recursos) quando o banco já tiver
       sb.rpc("calendario_master", { p_dias: 45 }),
-      sb.rpc("uso_armazenamento"),
     ]);
-    setUso(Object.fromEntries((uso || []).map((u: any) => [u.academia_id, u])));
     setLista(r || []);
     setExtra(Object.fromEntries((ac || []).map((a: any) => [a.id, a])));
     setAgenda(cal || []);
@@ -74,35 +69,11 @@ export default function Master() {
     if (nova.valor) await sb.from("plataforma_contratos").insert({ academia_id: id, valor_mensal: Number(nova.valor), dia_vencimento: Number(nova.dia || 10) });
     setNova(null); setMsg("Academia criada!"); carregar();
   }
-  async function salvarContrato() {
-    await sb.from("plataforma_contratos").upsert({ academia_id: editar.id, valor_mensal: Number(editar.valor || 0), dia_vencimento: Number(editar.dia || 10), ativo: true });
-    setEditar(null); carregar();
-  }
   async function registrarPagamento(a: any) {
     const comp = new Date(); comp.setDate(1);
     const { error } = await sb.from("plataforma_pagamentos").upsert({ academia_id: a.academia_id, competencia: comp.toISOString().slice(0, 10), valor: a.plataforma_valor || 0, pago_em: new Date().toISOString().slice(0, 10) }, { onConflict: "academia_id,competencia" });
     setMsg(error ? error.message : `Pagamento de ${a.nome} registrado.`); carregar();
   }
-  async function mudarPlano(a: any, plano: string) {
-    await sb.from("academias").update({ plano }).eq("id", a.academia_id);
-    const preco = PRECO_PLANO[plano] ?? 0;
-    if (preco > 0) await sb.from("plataforma_contratos").upsert({ academia_id: a.academia_id, valor_mensal: preco, dia_vencimento: a.plataforma_dia || 10, ativo: true });
-    setMsg(`${a.nome} agora está no plano ${ROTULO_PLANO[plano]}.`); carregar();
-  }
-  // conteúdo exclusivo de judô (Dojô Alcântara): só o master libera
-  async function conteudo(a: any, liberar: boolean) {
-    if (liberar) {
-      if (!confirm(`Liberar as técnicas, palavras, roletas e quiz do Dojô Alcântara para ${a.nome}?`)) return;
-      const { data, error } = await sb.rpc("master_liberar_conteudo", { p_destino: a.academia_id });
-      setMsg(error ? error.message : `${a.nome}: ${data}.`);
-    } else {
-      const apagar = confirm(`Desligar o conteúdo de judô em ${a.nome}.\n\nOK = desligar e APAGAR as técnicas/palavras de lá\nCancelar = só desligar (o conteúdo fica guardado)`);
-      const { error } = await sb.rpc("master_desligar_conteudo", { p_destino: a.academia_id, p_apagar: apagar });
-      setMsg(error ? error.message : `${a.nome}: conteúdo desligado.`);
-    }
-    carregar();
-  }
-  async function alternar(id: string, campo: string, valor: boolean) { await sb.from("academias").update({ [campo]: !valor }).eq("id", id); carregar(); }
 
   if (ok === null) return <main className="p-6 text-suave">Carregando…</main>;
   if (!ok) return (
@@ -215,7 +186,7 @@ export default function Master() {
               <input className="campo" placeholder="Cidade" onChange={(e) => setNova({ ...nova, cidade: e.target.value })} />
               <select className="campo" value={nova.tipo} onChange={(e) => setNova({ ...nova, tipo: e.target.value })}><option value="academia">Academia</option><option value="projeto_social">Projeto social</option></select>
               <select className="campo" value={nova.plano || "base"} onChange={(e) => setNova({ ...nova, plano: e.target.value, valor: PRECO_PLANO[e.target.value] || "" })}>
-                {Object.entries(ROTULO_PLANO).map(([k, v]) => <option key={k} value={k}>Plano {v}{PRECO_PLANO[k] ? ` — R$ ${PRECO_PLANO[k]}/mês` : ""}</option>)}
+                {Object.entries(ROTULO_PLANO).map(([k, v]) => <option key={k} value={k}>Plano {v}{PRECO_PLANO[k] ? ` — R$ ${precoBR(PRECO_PLANO[k])}/mês` : ""}</option>)}
               </select>
               <span />
               <input className="campo" placeholder="Nome do admin (dono)" onChange={(e) => setNova({ ...nova, admin_nome: e.target.value })} />
@@ -238,58 +209,22 @@ export default function Master() {
                       <h2 className="text-2xl font-bold">{a.nome} {a.tipo === "projeto_social" && <span className="chip text-xs">projeto social</span>}</h2>
                       <p className="text-sm text-suave">/{a.slug}{x.dominio ? ` · ${x.dominio}` : ""}{x.cidade ? ` · ${x.cidade}` : ""}</p>
                     </div>
-                    <div className="flex items-center gap-2 text-sm">
-                      <span className="text-suave">Plano:</span>
-                      <select className="campo w-auto py-1.5 text-sm" value={x.plano || "base"} onChange={(e) => mudarPlano(a, e.target.value)}>
-                        {Object.entries(ROTULO_PLANO).map(([k, v]) => <option key={k} value={k}>{v}{PRECO_PLANO[k] ? ` — R$ ${PRECO_PLANO[k]}` : ""}</option>)}
-                      </select>
-                    </div>
+                    <p className="text-sm"><span className="text-suave">Plano:</span> <b>{ROTULO_PLANO[x.plano || "base"] || "Básico"}</b>{x.recursos && Object.keys(x.recursos).length ? <span className="text-suave"> · {Object.keys(x.recursos).length} chavinha(s)</span> : null}</p>
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="rounded-xl bg-painel2 p-2"><p className="numero text-xl font-bold">{a.alunos_ativos}</p><p className="text-[11px] text-suave">alunos{a.novos_mes ? ` (+${a.novos_mes})` : ""}</p></div>
                       <div className="rounded-xl bg-painel2 p-2"><p className="numero text-xl font-bold">{a.presenca_30d ?? "—"}%</p><p className="text-[11px] text-suave">presença 30d</p></div>
                       <div className="rounded-xl bg-painel2 p-2"><p className="numero text-xl font-bold">{dinheiro(a.recebido_mes).replace(",00", "")}</p><p className="text-[11px] text-suave">recebeu no mês</p></div>
                     </div>
                     {Number(a.atrasado) > 0 && <p className="text-sm text-erro">Alunos devendo: {dinheiro(a.atrasado)}</p>}
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-suave">
-                      <span>💾 {uso[a.academia_id]?.mb ?? 0} MB ({uso[a.academia_id]?.mb_feed ?? 0} MB de feed)</span>
-                      <span>· fotos do feed ficam</span>
-                      <select className="campo w-auto px-2 py-1 text-xs" value={x.feed_retencao_dias || 30}
-                        onChange={async (e) => { await sb.from("academias").update({ feed_retencao_dias: Number(e.target.value) }).eq("id", a.academia_id); carregar(); }}>
-                        {[15, 30, 60, 90, 180].map((d) => <option key={d} value={d}>{d} dias</option>)}
-                      </select>
-                    </div>
                     {a.proximo_evento && <p className="text-sm">📅 {a.proximo_evento} · {dataHoraBR(a.proximo_evento_data)}</p>}
-                    <div className="rounded-xl border border-linha p-2 text-sm">
-                      {editar?.id === a.academia_id ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <input className="campo w-28" inputMode="decimal" placeholder="R$/mês" defaultValue={a.plataforma_valor || ""} onChange={(e) => setEditar({ ...editar, valor: e.target.value })} />
-                          <input className="campo w-20" type="number" placeholder="dia" defaultValue={a.plataforma_dia || 10} onChange={(e) => setEditar({ ...editar, dia: e.target.value })} />
-                          <button className="btn-sec text-xs" onClick={salvarContrato}>Salvar</button>
-                        </div>
-                      ) : Number(a.plataforma_valor) > 0 ? (
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span>💼 Paga {dinheiro(a.plataforma_valor)} todo dia {a.plataforma_dia} · {a.plataforma_pago_mes ? <b className="text-ok">pago este mês</b> : <b className="text-alerta">em aberto</b>}</span>
-                          <span className="flex gap-2">
-                            {!a.plataforma_pago_mes && <button className="btn-sec px-2 py-1 text-xs" onClick={() => registrarPagamento(a)}>Recebi</button>}
-                            <button className="text-xs underline" onClick={() => setEditar({ id: a.academia_id, valor: a.plataforma_valor, dia: a.plataforma_dia })}>editar</button>
-                          </span>
-                        </div>
-                      ) : (
-                        <button className="text-xs underline" onClick={() => setEditar({ id: a.academia_id })}>💼 Definir quanto esta academia paga para você</button>
-                      )}
-                    </div>
-                    {x.id && <ChavinhasRecursos key={`${x.id}-${x.plano}`} academia={x} onMudou={carregar} />}
-                    {x.slug !== "dojo-alcantara" && (
-                      <div className="flex items-center justify-between gap-2 rounded-xl bg-painel2 p-2 text-xs">
-                        <span>📦 Conteúdo de judô (Dojô): <b>{x.modulos?.tecnicas ? "liberado" : "não liberado"}</b></span>
-                        <button className="btn-sec px-2 py-1 text-xs" onClick={() => conteudo(a, !x.modulos?.tecnicas)}>{x.modulos?.tecnicas ? "Desligar" : "Liberar"}</button>
-                      </div>
-                    )}
+                    <p className="text-sm">{Number(a.plataforma_valor) > 0
+                      ? <>💼 {dinheiro(a.plataforma_valor)} · {a.plataforma_pago_mes ? <b className="text-ok">pago este mês</b> : <b className="text-alerta">em aberto</b>}</>
+                      : <span className="text-suave">💼 Cobrança não definida</span>}</p>
                     <div className="flex flex-wrap gap-2">
-                      <Link href={`/${a.slug}/app`} className="btn text-sm">Abrir app</Link>
+                      <Link href={`/master/academias/${a.academia_id}`} className="btn text-sm">⚙️ Gerenciar</Link>
+                      <Link href={`/${a.slug}/app`} className="btn-sec text-sm">Abrir app</Link>
                       <Link href={`/${a.slug}`} className="btn-sec text-sm">Página</Link>
-                      <button className="btn-sec text-sm" onClick={() => alternar(a.academia_id, "no_diretorio", x.no_diretorio)}>{x.no_diretorio ? "No diretório ✓" : "Fora do diretório"}</button>
-                      <button className="btn-sec text-sm" onClick={() => alternar(a.academia_id, "ativa", a.ativa)}>{a.ativa ? "Desativar" : "Ativar"}</button>
+                      {Number(a.plataforma_valor) > 0 && !a.plataforma_pago_mes && <button className="btn-sec text-sm" onClick={() => registrarPagamento(a)}>Recebi</button>}
                     </div>
                   </div>
                 </article>

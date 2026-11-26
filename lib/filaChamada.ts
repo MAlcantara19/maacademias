@@ -54,3 +54,17 @@ export async function enviarFila(): Promise<number> {
   salvar(restante);
   return restante.length;
 }
+
+// Cópia das turmas e alunos (a última que veio da internet), para abrir a chamada sem sinal.
+// Fica só neste aparelho e é trocada a cada vez que a lista carrega com internet.
+const COPIA = "ma_copia_chamada";
+export function guardarCopia(academiaId: string, chave: string, valor: any) {
+  try {
+    const tudo = JSON.parse(localStorage.getItem(COPIA) || "{}");
+    tudo[academiaId] = { ...(tudo[academiaId] || {}), [chave]: valor };
+    localStorage.setItem(COPIA, JSON.stringify(tudo));
+  } catch { /* sem espaço ou bloqueado: segue sem cópia */ }
+}
+export function lerCopia(academiaId: string, chave: string): any {
+  try { return JSON.parse(localStorage.getItem(COPIA) || "{}")[academiaId]?.[chave] ?? null; } catch { return null; }
+}

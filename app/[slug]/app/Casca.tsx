@@ -20,7 +20,13 @@ import { BarraPiloto, ContasDoAparelho, EscolhaFamilia, useGuardaConta } from "@
 import { removerConta } from "@/lib/contasSalvas";
 import { BuscaRapida } from "@/components/BuscaRapida";
 
-type Item = { href: string; rotulo: string; icone: string; m?: string };
+type Item = { href: string; rotulo: string; icone: string; m?: string; g?: string };
+// Menu da equipe em blocos, para não virar uma lista enorme
+const GRUPOS = ["Tatame", "Alunos", "Dinheiro", "Competição", "Academia"];
+function emGrupos<T extends { g?: string }>(l: T[]) {
+  const soltos = l.filter((i) => !i.g || !GRUPOS.includes(i.g));
+  return [{ nome: "", itens: soltos }, ...GRUPOS.map((nome) => ({ nome, itens: l.filter((i) => i.g === nome) }))].filter((x) => x.itens.length);
+}
 
 export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras = [], familia = null, children }: { ctx: Ctx; cor: string; naoLidas: number; vendoComo?: any; verComoNivel?: string; outras?: any[]; familia?: any; children: React.ReactNode }) {
   const path = usePathname();
@@ -68,32 +74,31 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
   const itens: Item[] = (ctx.equipe
     ? [
         { href: base, rotulo: "Início", icone: "🏠" },
-        { href: `${base}/chamada`, rotulo: "Chamada", icone: "✅" },
-        { href: `${base}/qrcodes`, rotulo: "QR Codes", icone: "📱" },
-        { href: `${base}/alunos`, rotulo: "Alunos", icone: "👥" },
-        { href: `${base}/ranking`, rotulo: "Ranking", icone: "📊", m: "ranking" },
-        { href: `${base}/recordes`, rotulo: "Recordes", icone: "🏆" },
-        { href: `${base}/calendario`, rotulo: "Calendário", icone: "📅" },
-        { href: `${base}/campeonatos`, rotulo: "Campeonatos", icone: "🥇", m: "campeonatos" },
-        { href: `${base}/feed`, rotulo: "Feed", icone: "📸", m: "feed" },
-        { href: `${base}/mensalidades`, rotulo: "Mensalidades", icone: "💳", m: "mensalidades" },
-        { href: `${base}/pendencias`, rotulo: "Pendências", icone: "📌" },
-        { href: `${base}/avisos`, rotulo: "Avisos", icone: "📣" },
-        { href: `${base}/relatorio`, rotulo: "Relatório do mês", icone: "📊" },
-        { href: `${base}/lista-presenca`, rotulo: "Lista de presença", icone: "🧾" },
-        { href: `${base}/planos`, rotulo: "Planos de aula", icone: "📝" },
-        { href: `${base}/tecnicas`, rotulo: "Técnicas e exames", icone: "🥋" },
-        { href: `${base}/estudar`, rotulo: "Estudar", icone: "🧠" },
-        { href: `${base}/cronometro`, rotulo: "Cronômetro", icone: "⏱️" },
-        { href: `${base}/telao`, rotulo: "Telão (modo TV)", icone: "📺" },
-        { href: `${base}/particulares`, rotulo: "Aulas particulares", icone: "🗓️" },
-        { href: `${base}/recordes`, rotulo: "Recordes", icone: "🏆" },
-        { href: `${base}/totem`, rotulo: "Modo totem", icone: "📟", m: "totem" },
-        { href: `${base}/experimentais`, rotulo: "Aulas experimentais", icone: "🙋", m: "aula_experimental" },
-        { href: `${base}/gestao`, rotulo: "Turmas e equipe", icone: "🗂️" },
-        { href: `${base}/notificacoes`, rotulo: "Notificações", icone: "🔔" },
-        { href: `${base}/config`, rotulo: "Personalizar academia", icone: "🎨" },
-        { href: "/novidades", rotulo: "Novidades do app", icone: "🆕" },
+        { href: `${base}/chamada`, rotulo: "Chamada", icone: "✅", g: "Tatame" },
+        { href: `${base}/qrcodes`, rotulo: "QR Codes", icone: "📱", g: "Tatame" },
+        { href: `${base}/alunos`, rotulo: "Alunos", icone: "👥", g: "Alunos" },
+        { href: `${base}/ranking`, rotulo: "Ranking", icone: "📊", m: "ranking", g: "Competição" },
+        { href: `${base}/recordes`, rotulo: "Recordes", icone: "🏆", g: "Competição" },
+        { href: `${base}/calendario`, rotulo: "Calendário", icone: "📅", g: "Tatame" },
+        { href: `${base}/campeonatos`, rotulo: "Campeonatos", icone: "🥇", m: "campeonatos", g: "Competição" },
+        { href: `${base}/feed`, rotulo: "Feed", icone: "📸", m: "feed", g: "Academia" },
+        { href: `${base}/mensalidades`, rotulo: "Mensalidades", icone: "💳", m: "mensalidades", g: "Dinheiro" },
+        { href: `${base}/pendencias`, rotulo: "Pendências", icone: "📌", g: "Alunos" },
+        { href: `${base}/avisos`, rotulo: "Avisos", icone: "📣", g: "Alunos" },
+        { href: `${base}/relatorio`, rotulo: "Relatório do mês", icone: "📊", g: "Dinheiro" },
+        { href: `${base}/lista-presenca`, rotulo: "Lista de presença", icone: "🧾", g: "Tatame" },
+        { href: `${base}/planos`, rotulo: "Planos de aula", icone: "📝", g: "Tatame" },
+        { href: `${base}/tecnicas`, rotulo: "Técnicas e exames", icone: "🥋", g: "Tatame" },
+        { href: `${base}/estudar`, rotulo: "Estudar", icone: "🧠", g: "Tatame" },
+        { href: `${base}/cronometro`, rotulo: "Cronômetro", icone: "⏱️", g: "Tatame" },
+        { href: `${base}/telao`, rotulo: "Telão (modo TV)", icone: "📺", g: "Tatame" },
+        { href: `${base}/particulares`, rotulo: "Aulas particulares", icone: "🗓️", g: "Tatame" },
+        { href: `${base}/totem`, rotulo: "Modo totem", icone: "📟", m: "totem", g: "Tatame" },
+        { href: `${base}/experimentais`, rotulo: "Aulas experimentais", icone: "🙋", m: "aula_experimental", g: "Alunos" },
+        { href: `${base}/gestao`, rotulo: "Turmas e equipe", icone: "🗂️", g: "Academia" },
+        { href: `${base}/notificacoes`, rotulo: "Notificações", icone: "🔔", g: "Alunos" },
+        { href: `${base}/config`, rotulo: "Personalizar academia", icone: "🎨", g: "Academia" },
+        { href: "/novidades", rotulo: "Novidades do app", icone: "🆕", g: "Academia" },
       ]
     : [
         { href: base, rotulo: "Início", icone: "🏠" },
@@ -159,12 +164,17 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
             </select>
           )}
           <nav className="flex-1 space-y-1 overflow-y-auto">
-            {itens.map((i) => (
-              <Link key={i.href} href={i.href}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${ativo(i.href) ? "bg-painel2 font-semibold" : "text-suave hover:bg-painel2/60"}`}>
-                <span aria-hidden>{i.icone}</span>{i.rotulo}
-                {i.rotulo === "Notificações" && naoLidas > 0 && <span className="ml-auto rounded-full bg-erro px-2 text-xs text-white">{naoLidas}</span>}
-              </Link>
+            {emGrupos(itens).map((gr) => (
+              <div key={gr.nome || "topo"} className={gr.nome ? "pt-2" : ""}>
+                {gr.nome && <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-suave/70">{gr.nome}</p>}
+                {gr.itens.map((i) => (
+                  <Link key={i.href} href={i.href}
+                    className={`flex items-center gap-3 rounded-xl px-3 py-2 ${ativo(i.href) ? "bg-painel2 font-semibold" : "text-suave hover:bg-painel2/60"}`}>
+                    <span aria-hidden>{i.icone}</span>{i.rotulo}
+                    {i.rotulo === "Notificações" && naoLidas > 0 && <span className="ml-auto rounded-full bg-erro px-2 text-xs text-white">{naoLidas}</span>}
+                  </Link>
+                ))}
+              </div>
             ))}
           </nav>
           <div className="border-t border-linha pt-3 text-sm">
@@ -226,13 +236,18 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
                 <span className="mx-auto h-1.5 w-12 rounded-full bg-linha" aria-hidden />
                 <button className="absolute right-4 top-3 rounded-full bg-painel2 px-3 py-1 text-sm" onClick={() => setMais(false)} aria-label="Fechar menu">✕</button>
               </div>
-              <div className="grid grid-cols-3 gap-3">
-                {itens.slice(4).map((i) => (
-                  <Link key={i.href} href={i.href} onClick={() => setMais(false)} className="flex flex-col items-center gap-1 rounded-2xl bg-painel2 p-4 text-center text-sm">
-                    <span className="text-2xl" aria-hidden>{i.icone}</span>{i.rotulo}
-                  </Link>
-                ))}
-              </div>
+              {emGrupos(itens.slice(4)).map((gr) => (
+                <div key={gr.nome || "topo"} className="mb-3">
+                  {gr.nome && <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-suave">{gr.nome}</p>}
+                  <div className="grid grid-cols-3 gap-2">
+                    {gr.itens.map((i) => (
+                      <Link key={i.href} href={i.href} onClick={() => setMais(false)} className="flex flex-col items-center gap-1 rounded-2xl bg-painel2 p-3 text-center text-sm">
+                        <span className="text-2xl" aria-hidden>{i.icone}</span>{i.rotulo}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
               {outras.length > 0 && (
                 <div className="mt-4 space-y-2">
                   {outras.map((a: any) => <Link key={a.slug} href={`/${a.slug}/app`} onClick={() => setMais(false)} className="btn-sec w-full">↔ {a.nome}</Link>)}

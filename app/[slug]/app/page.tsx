@@ -24,6 +24,8 @@ import { FaltandoSeguido } from "@/components/FaltandoSeguido";
 import { QueroLutar } from "@/components/QueroLutar";
 import { VagasComFila } from "@/components/VagasComFila";
 import { AvisoNovidades } from "@/components/AvisoNovidades";
+import { ComecoRapido } from "@/components/ComecoRapido";
+import { ProximaFaixa, QuaseProntos } from "@/components/FilaGraduacao";
 
 function Cartao({ titulo, children, href }: { titulo: string; children: React.ReactNode; href?: string }) {
   return (
@@ -89,6 +91,7 @@ export default function Inicio() {
           respondidas: respondidas.count || 0, ausencias: ausencias.count || 0, experimentais: experimentais.count || 0,
           sumidos: (painel.data || []).filter((p: any) => !p.afastado), aniversarios: anivUnicos, campeonato: checklist.data?.[0],
           graduar: graduar.data || [],
+          comeco: { mod: (mods.count || 0) > 0, turma: (turmasCount.count || 0) > 0 },
           passos: [
             { ok: !!ctx.academia.logo_url, t: "Colocar a logo", href: `${base}/config` },
             { ok: !!ctx.academia.sobre && !ctx.academia.sobre.includes("Escreva aqui"), t: "Escrever o “Sobre nós”", href: `${base}/config` },
@@ -179,7 +182,10 @@ export default function Inicio() {
             {ctx.admin && <Link href={`${base}/exportar`} className="btn-sec text-sm">📄 Relatório de impacto</Link>}
             {ctx.admin && <Link href={`${base}/exportar#backup`} className="btn-sec text-sm">📦 Backup</Link>}
           </div>
-          {ctx.admin && d.passos.some((p: any) => !p.ok) && (
+          {ctx.admin && !ctx.vendoComo && d.comeco && (!d.comeco.mod || !d.comeco.turma) && (
+            <ComecoRapido academia={ctx.academia} membroId={ctx.membroId} temModalidade={d.comeco.mod} onPronto={() => location.reload()} />
+          )}
+          {ctx.admin && d.comeco?.mod && d.comeco?.turma && d.passos.some((p: any) => !p.ok) && (
             <section className="rounded-2xl border-2 border-dashed p-4" style={{ borderColor: "var(--cor)" }}>
               <h2 className="text-2xl font-bold">Primeiros passos da academia</h2>
               <p className="mb-2 text-sm text-suave">{d.passos.filter((p: any) => p.ok).length} de {d.passos.length} prontos</p>
@@ -296,6 +302,7 @@ export default function Inicio() {
               </Cartao>
             )}
           </div>
+          {liberado(ctx.academia, "fila_graduacao") && <QuaseProntos academiaId={ctx.academia.id} base={base} />}
           <VagasComFila />
           <CheckinsGPSHoje academiaId={ctx.academia.id} base={base} />
           <PedidosSenha />
@@ -307,6 +314,7 @@ export default function Inicio() {
           {ctx.academia.modulos?.campeonatos !== false && <QueroLutar />}
           {ctx.academia.modulos?.campeonatos !== false && <ContagemCampeonato alunos={ctx.meusAlunos} base={base} />}
           {!ctx.vendoComo && ctx.meusAlunos.slice(0, 3).map((al) => <MetaPessoal key={al.id} aluno={al} base={base} />)}
+          {liberado(ctx.academia, "fila_graduacao") && <ProximaFaixa membroIds={ctx.meusAlunos.map((m) => m.id)} />}
           {(ctx.meusAlunos.length > 1 || (ctx.meusAlunos[0] && !ctx.meusAlunos[0].eu) ? d.porAluno || [] : d.proxima ? [d.proxima] : []).map((px: any) => {
             const al = ctx.meusAlunos.find((m) => m.id === px.membro_id);
             const deOutro = ctx.meusAlunos.length > 1 || !al?.eu;
