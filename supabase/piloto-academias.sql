@@ -105,8 +105,11 @@ begin
   values (p_slug, p_nome, 'Treino sério, ambiente de família.',
     'Esta é uma academia de demonstração do plano ' || p_nome || '. Aqui vai a história: quando começou, quem fundou, as conquistas e o que '
     || 'a academia acredita. Jiu-jitsu, judô, muay thai e taekwondo para todas as idades.',
-    'Rua Exemplo, 100 — Centro', 'Três Rios - RJ',
-    -22.1165, -43.2092, 'https://maps.google.com/?q=-22.1165,-43.2092',
+    -- cada piloto numa praça de Três Rios, para a busca "perto de mim" mostrar distâncias diferentes
+    case when p_slug = 'piloto-base' then 'Praça da Vila' else 'Praça São Sebastião — Centro' end, 'Três Rios - RJ',
+    case when p_slug = 'piloto-base' then -22.10761 else -22.11663 end,
+    case when p_slug = 'piloto-base' then -43.19255 else -43.20949 end,
+    case when p_slug = 'piloto-base' then 'https://maps.google.com/?q=-22.10761,-43.19255' else 'https://maps.google.com/?q=-22.11663,-43.20949' end,
     '5500000000000', '@academiapiloto', 'contato@example.com',
     jsonb_build_object('primaria', p_cor, 'secundaria', '#0b0b12'),
     true,

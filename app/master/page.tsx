@@ -114,7 +114,7 @@ export default function Master() {
   );
 
   async function resetarPilotos() {
-    if (!confirm("Apagar os 3 pilotos e criar de novo com os dados de exemplo (datas de hoje)?\n\nTudo o que foi mexido nas demonstrações some. As outras academias não são tocadas.")) return;
+    if (!confirm("Apagar os 2 pilotos (Básico e Completo) e criar de novo com os dados de exemplo (datas de hoje)?\n\nTudo o que foi mexido nas demonstrações some. As outras academias não são tocadas.")) return;
     setResetando(true); setMsg("");
     const { data, error } = await sb.rpc("recriar_pilotos");
     setResetando(false);

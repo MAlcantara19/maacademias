@@ -37,16 +37,17 @@ export function Diretorio({ academias: todas, mostrarPilotos = true }: { academi
     if (!navigator.geolocation) return setErro("Seu navegador não informa a localização.");
     if (!window.isSecureContext) return setErro("A localização só funciona no site com https (ou em localhost).");
     setBuscando(true);
-    navigator.geolocation.getCurrentPosition(
-      (p) => { setPosicao([p.coords.latitude, p.coords.longitude]); setBuscando(false); },
-      (e) => {
-        setBuscando(false);
-        setErro(e.code === 1 ? "Você bloqueou a localização. Libere no cadeado ao lado do endereço do site e tente de novo."
-          : e.code === 3 ? "Demorou para achar sua localização. Ative o GPS/localização do aparelho e tente de novo."
-          : "Não foi possível pegar sua localização neste aparelho.");
-      },
-      { enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60 * 1000 }
-    );
+    const achou = (p: GeolocationPosition) => { setPosicao([p.coords.latitude, p.coords.longitude]); setBuscando(false); };
+    const falhou = (e: GeolocationPositionError) => {
+      setBuscando(false);
+      setErro(e.code === 1 ? "Você bloqueou a localização. Libere no cadeado ao lado do endereço do site e tente de novo."
+        : "Não achei sua localização. No celular, ligue a Localização (GPS). No computador com Windows, ligue em Configurações › Privacidade › Localização. Enquanto isso, escolha a cidade na lista.");
+    };
+    // 1º pela rede (rápido); se não vier em 5 s, tenta mais 5 s pelo GPS (no máximo 10 s no total)
+    navigator.geolocation.getCurrentPosition(achou, (e) => {
+      if (e.code === 1) return falhou(e);
+      navigator.geolocation.getCurrentPosition(achou, falhou, { enableHighAccuracy: true, timeout: 5000, maximumAge: 10 * 60 * 1000 });
+    }, { enableHighAccuracy: false, timeout: 5000, maximumAge: 10 * 60 * 1000 });
   }
 
   const lista = useMemo(() => {
