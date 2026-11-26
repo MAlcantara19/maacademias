@@ -4,7 +4,8 @@ import { use, useEffect, useState } from "react";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { Faixa } from "@/components/Faixa";
 import { dataHoraBR, dinheiro } from "@/lib/util";
-import { PRECO_PLANO, ROTULO_PLANO, precoBR } from "@/lib/planos";
+import { PLANOS_ESCOLHA, PRECO_PLANO, ROTULO_PLANO, precoBR } from "@/lib/planos";
+import { GuiaPlanos } from "@/components/GuiaPlanos";
 import { ChavinhasRecursos } from "@/components/ChavinhasRecursos";
 
 type Aba = "resumo" | "recursos" | "cobranca" | "dados";
@@ -141,9 +142,10 @@ export default function AcademiaMaster({ params }: { params: Promise<{ id: strin
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">Plano:</span>
             <select className="campo w-auto py-1.5" value={a.plano || "base"} onChange={(e) => mudarPlano(e.target.value)}>
-              {Object.entries(ROTULO_PLANO).map(([k, v]) => <option key={k} value={k}>{v}{PRECO_PLANO[k] ? ` — R$ ${precoBR(PRECO_PLANO[k])}` : ""}</option>)}
+              {Array.from(new Set<string>([...PLANOS_ESCOLHA, a.plano || "base"])).map((k) => <option key={k} value={k}>{ROTULO_PLANO[k] || k}{PRECO_PLANO[k] ? ` — R$ ${precoBR(PRECO_PLANO[k])}` : k === "social" ? " — grátis" : ""}{(PLANOS_ESCOLHA as readonly string[]).includes(k) ? "" : " (antigo)"}</option>)}
             </select>
           </div>
+          <GuiaPlanos />
           <p className="text-sm text-suave">As chavinhas ligam ou desligam um recurso só nesta academia, por cima do plano. Use para testar uma novidade numa academia antes de soltar para todas.</p>
           <ChavinhasRecursos key={`${a.id}-${a.plano}`} academia={a} onMudou={carregar} />
           {a.slug !== "dojo-alcantara" && (

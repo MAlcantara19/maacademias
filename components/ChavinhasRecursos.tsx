@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { supabaseNavegador } from "@/lib/supabase/client";
-import { RECURSOS, doPlano, rotuloPlano } from "@/lib/planos";
+import { GRUPOS_RECURSO, RECURSOS, doPlano, grupoRecurso, rotuloPlano } from "@/lib/planos";
 
 // Painel master: liga/desliga cada recurso de uma academia por cima do plano.
 // Igual ao plano = some da lista de exceções (volta a seguir o plano).
@@ -33,8 +33,11 @@ export function ChavinhasRecursos({ academia, onMudou }: { academia: { id: strin
   return (
     <details className="rounded-xl bg-painel2 p-2 text-xs">
       <summary className="cursor-pointer font-semibold">🎛️ Recursos {extras ? `· ${extras} fora do plano` : `· iguais ao plano ${rotuloPlano(academia.plano)}`}</summary>
-      <ul className="mt-2 space-y-1">
-        {RECURSOS.map((r) => {
+      {GRUPOS_RECURSO.map((g) => (
+      <div key={g.id}>
+      <p className="mt-3 border-b border-linha pb-0.5 font-bold uppercase tracking-wide text-suave">{g.nome}</p>
+      <ul className="mt-1 space-y-1">
+        {RECURSOS.filter((r) => grupoRecurso(r.id) === g.id).map((r) => {
           const doPl = doPlano(academia.plano, r.id);
           const fora = typeof recursos[r.id] === "boolean";
           const on = fora ? recursos[r.id] : doPl;
@@ -51,6 +54,8 @@ export function ChavinhasRecursos({ academia, onMudou }: { academia: { id: strin
           );
         })}
       </ul>
+      </div>
+      ))}
       {extras > 0 && <button type="button" className="mt-2 underline" onClick={() => salvar({})}>↩️ Voltar tudo ao plano</button>}
       {erro && <p className="mt-1 text-erro">{erro}</p>}
     </details>

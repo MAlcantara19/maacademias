@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { Faixa } from "@/components/Faixa";
 import { dataHoraBR, dinheiro } from "@/lib/util";
-import { PRECO_PLANO, ROTULO_PLANO, precoBR } from "@/lib/planos";
+import { PLANOS_ESCOLHA, PRECO_PLANO, ROTULO_PLANO, precoBR } from "@/lib/planos";
+import { GuiaPlanos } from "@/components/GuiaPlanos";
 import { PainelEntrega } from "@/components/PainelEntrega";
 import { EditorPlataforma } from "@/components/EditorPlataforma";
 import { AvisarNovidade, BackupGeral, DataPilotos, ErrosAbertos, ModoManutencao, SaudeAcademias, StatusIntegracoes, UsoSupabase, VersaoBanco } from "@/components/PainelSistema";
@@ -186,9 +187,10 @@ export default function Master() {
               <input className="campo" placeholder="Cidade" onChange={(e) => setNova({ ...nova, cidade: e.target.value })} />
               <select className="campo" value={nova.tipo} onChange={(e) => setNova({ ...nova, tipo: e.target.value })}><option value="academia">Academia</option><option value="projeto_social">Projeto social</option></select>
               <select className="campo" value={nova.plano || "base"} onChange={(e) => setNova({ ...nova, plano: e.target.value, valor: PRECO_PLANO[e.target.value] || "" })}>
-                {Object.entries(ROTULO_PLANO).map(([k, v]) => <option key={k} value={k}>Plano {v}{PRECO_PLANO[k] ? ` — R$ ${precoBR(PRECO_PLANO[k])}/mês` : ""}</option>)}
+                {PLANOS_ESCOLHA.map((k) => <option key={k} value={k}>Plano {ROTULO_PLANO[k]}{PRECO_PLANO[k] ? ` — R$ ${precoBR(PRECO_PLANO[k])}/mês` : " — grátis"}</option>)}
               </select>
               <span />
+              <div className="sm:col-span-2"><GuiaPlanos /></div>
               <input className="campo" placeholder="Nome do admin (dono)" onChange={(e) => setNova({ ...nova, admin_nome: e.target.value })} />
               <input className="campo" type="email" placeholder="E-mail do admin" onChange={(e) => setNova({ ...nova, admin_email: e.target.value })} />
               <input className="campo" inputMode="decimal" placeholder="Quanto paga por mês para você (opcional)" onChange={(e) => setNova({ ...nova, valor: e.target.value })} />

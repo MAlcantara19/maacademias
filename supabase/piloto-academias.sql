@@ -478,10 +478,10 @@ begin
   select c, 'faixa', (array['2,20 m','2,40 m','2,40 m','2,60 m'])[pos], hoje - 40, 'bom'
     from unnest(criancas) with ordinality u(c, pos);
   insert into uniformes (membro_id, tipo, tamanho, data, avaliacao)
-  select a, 'judogi', (array['A1','A2','A3','A4'])[1 + pos % 4], hoje - (pos * 9), case when pos = 5 then 'largo' else 'bom' end
+  select a, 'judogi', (array['A1','A2','A3','A4'])[1 + pos % 4], hoje - (pos * 9)::int, case when pos = 5 then 'largo' else 'bom' end
     from unnest(alunos[1:16]) with ordinality u(a, pos);
   insert into uniformes (membro_id, tipo, tamanho, data, avaliacao)
-  select a, 'faixa', (array['2,80 m','3,00 m','3,20 m'])[1 + pos % 3], hoje - (pos * 9), case when pos = 7 then 'comprido' else 'bom' end
+  select a, 'faixa', (array['2,80 m','3,00 m','3,20 m'])[1 + pos % 3], hoje - (pos * 9)::int, case when pos = 7 then 'comprido' else 'bom' end
     from unnest(alunos[1:16]) with ordinality u(a, pos);
 
   -- =================================================================

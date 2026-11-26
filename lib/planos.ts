@@ -118,3 +118,23 @@ export const rotuloPlano = (p?: string | null) => ROTULO_PLANO[p || "base"] || (
 export const PRECO_PLANO: Record<string, number> = { base: 19.99, completo: 69.99, fundador: 29, social: 0, exclusivo: 0 };
 // 19.99 → "19,99"
 export const precoBR = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+
+// Planos que o master escolhe ao criar/mudar uma academia. Fundador e Exclusivo saíram
+// (tinham os mesmos recursos do Completo); o que é "a mais" fica nas chavinhas.
+export const PLANOS_ESCOLHA = ["base", "completo", "social"] as const;
+
+// Em que grupo cada chavinha aparece: Básico, Completo ou Extra (só o master liga)
+export function grupoRecurso(id: string): "base" | "completo" | "extra" {
+  const m = MINIMO[id] ?? 1;
+  return m >= SO_CHAVINHA ? "extra" : m >= 2 ? "completo" : "base";
+}
+export const GRUPOS_RECURSO = [
+  { id: "base", nome: "Básico" },
+  { id: "completo", nome: "Completo" },
+  { id: "extra", nome: "Extras (só você liga)" },
+] as const;
+// Extras que não são chavinha de recurso
+export const EXTRAS_MASTER = [
+  "Conteúdo do Dojô: técnicas com fichas, palavras, roleta e quiz (Recursos → Conteúdo de judô)",
+  "Domínio próprio (Dados → Domínio)",
+];

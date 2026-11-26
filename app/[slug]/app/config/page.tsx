@@ -91,6 +91,7 @@ export default function Config() {
       pendencia_apos_dias: Number(a.pendencia_apos_dias), alerta_mensalidades_atrasadas: Number(a.alerta_mensalidades_atrasadas),
       reengajar_dias: Number(a.reengajar_dias), lembrete_peso_semanal: !!a.lembrete_peso_semanal,
       professor_ve_mensalidades: !!a.professor_ve_mensalidades, professor_mexe_mensalidades: !!a.professor_ve_mensalidades && !!a.professor_mexe_mensalidades,
+      mensalidade_por_professor: !!a.mensalidade_por_professor, repasse_pct: Math.min(100, Math.max(0, Number(a.repasse_pct || 0))),
       estilo_grau: a.estilo_grau || "barra",
       tema: a.tema || {}, modos_chamada: a.modos_chamada || ["manual"], tipo: a.tipo || "academia", tecnicas_progressivas: !!a.tecnicas_progressivas, meta_estudo_semanal: Number(a.meta_estudo_semanal || 3),
       contrato_texto: a.contrato_texto || null, recompensa_indicacao: a.recompensa_indicacao || null,
@@ -341,6 +342,15 @@ export default function Config() {
               <label className={`flex items-center gap-2 ${a.professor_ve_mensalidades ? "" : "opacity-50"}`}><input type="checkbox" disabled={!a.professor_ve_mensalidades} checked={!!a.professor_mexe_mensalidades}
                 onChange={(e) => muda("professor_mexe_mensalidades", e.target.checked)} /> Podem <b>mexer</b> (dar baixa, isentar, desfazer)</label>
               <p className="text-xs text-suave">Só dos alunos das turmas de cada professor. Gerar o mês, planos e despesas continuam só com o admin.</p>
+              <label className="mt-2 flex items-start gap-2 border-t border-linha pt-2"><input type="checkbox" className="mt-1" checked={!!a.mensalidade_por_professor}
+                onChange={(e) => muda("mensalidade_por_professor", e.target.checked)} />
+                <span>Cada professor <b>recebe</b> as mensalidades das turmas dele (com o Pix dele) e repassa uma parte para a academia</span></label>
+              {a.mensalidade_por_professor && (
+                <label className="flex flex-wrap items-center gap-2 pl-6">Repasse para a academia:
+                  <input className="campo w-20 py-1" type="number" min={0} max={100} step="0.5" value={a.repasse_pct ?? 0} onChange={(e) => muda("repasse_pct", e.target.value)} />% do que o professor receber
+                </label>
+              )}
+              {a.mensalidade_por_professor && <p className="pl-6 text-xs text-suave">Cada professor cria os planos dele em Mensalidades, cadastra o Pix dele e registra o repasse do mês. Os admins veem tudo.</p>}
             </div>
           )}
           <p className="text-xs text-suave">Fotos do feed ficam {a.feed_retencao_dias || 30} dias e depois são apagadas para liberar espaço.</p>

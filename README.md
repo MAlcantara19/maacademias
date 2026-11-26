@@ -310,6 +310,21 @@ O `piloto-academias.sql` pode ser rodado de novo a qualquer momento: ele recria 
 10. **Dependabot:** o arquivo `.github/dependabot.yml` já está no projeto. No GitHub, ative em Settings → Code security: “Dependabot alerts” e “Dependabot security updates”.
 
 
+## Atualização 34 (mensalidade por professor, repasse e aviso de pagamento)
+
+1. Rode `supabase/ATUALIZAR-31.sql` (precisa da 30 antes; usa Postgres 15+, que o Supabase já tem).
+2. **Turma normal ou projeto social** (`turmas.tipo`): em Turmas e equipe → Editar. Aluno só de turma de projeto social não aparece em "Alunos sem plano".
+3. **Mensalidade por professor** (Personalizar academia → Professores e as mensalidades):
+   - liga `academias.mensalidade_por_professor` e define `repasse_pct` (ex.: 40%);
+   - a turma dada por alguém com papel **professor** é cobrada por ele; turma de admin (os donos) é da academia;
+   - o professor cadastra o Pix dele (`membros.pix_chave`), cria os planos dele (`planos.professor_id`), define o plano dos alunos e gera o mês só das dele;
+   - cada mensalidade sabe quem recebe (`cobrancas.recebedor_id`); um aluno pode ter a da academia e a de um professor no mesmo mês;
+   - **Repasses** (tabela `repasses`): o professor registra o que passou para a academia, com comprovante; o admin marca "Conferido".
+4. **Aluno avisa que pagou:** Mensalidades → "Já paguei" com dia, forma, comprovante e recado (`informar_pagamento`). A equipe vê "💬 avisou que pagou" e toca em Confirmar.
+5. **Recibo:** logo, valor por extenso, descrição do plano e quem recebeu. Botões para PDF, imagem e WhatsApp.
+6. **Planos no master:** só Básico, Completo e Projeto social. Fundador e Exclusivo viraram Completo (tinham os mesmos recursos).
+   As chavinhas aparecem em blocos (Básico, Completo, Extras) e o "📋 O que vem em cada plano" fica na criação e na aba Recursos.
+
 ## Atualização 33 (começo em 3 passos, menu em blocos, CPF opcional e novidades com chavinha)
 
 1. Rode `supabase/ATUALIZAR-30.sql` (precisa da 29 antes).

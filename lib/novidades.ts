@@ -2,6 +2,7 @@
 
 // Versões do banco (arquivos supabase/ATUALIZAR-xx.sql). grande = mexe em muita coisa: baixe o backup antes.
 export const VERSOES_BANCO: { versao: number; titulo: string; grande?: boolean }[] = [
+  { versao: 31, titulo: "Mensalidade por professor, repasse, aviso de pagamento e turma de projeto social" },
   { versao: 30, titulo: "CPF opcional no cadastro e fila de graduação" },
   { versao: 29, titulo: "Categorias de peso do judô 2026, judogi e faixa" },
   { versao: 28, titulo: "Dois planos (Básico e Completo) e chavinhas de recursos por academia" },
@@ -37,6 +38,13 @@ export const VERSAO_BANCO_ATUAL = VERSOES_BANCO[0].versao;
 
 // Novidades para mostrar às academias (página /novidades)
 export const NOVIDADES: { data: string; titulo: string; itens: string[] }[] = [
+  { data: "2026-11-27", titulo: "Mensalidades por professor e recibo novo", itens: [
+    "Academia com vários professores: cada um pode receber as mensalidades das turmas dele, com o próprio Pix",
+    "Repasse do mês: o professor registra quanto passou para a academia, com comprovante, e o admin confere",
+    "O aluno avisa pelo app que pagou (dia, forma e comprovante) e a equipe só toca em “Confirmar”",
+    "Recibo com a logo, o valor por extenso e quem recebeu; baixe como imagem ou mande no WhatsApp",
+    "Turma de projeto social: não entra na cobrança de mensalidade",
+  ] },
   { data: "2026-11-26", titulo: "Mais simples para começar", itens: [
     "Academia nova: comece em 3 passos (dados, modalidade com as faixas prontas e a primeira turma)",
     "Menu da academia em blocos: Tatame, Alunos, Dinheiro, Competição e Academia",
