@@ -2,6 +2,7 @@
 
 // Versões do banco (arquivos supabase/ATUALIZAR-xx.sql). grande = mexe em muita coisa: baixe o backup antes.
 export const VERSOES_BANCO: { versao: number; titulo: string; grande?: boolean }[] = [
+  { versao: 32, titulo: "Pix e quem cobra por modalidade, repasses do ano e mensalidade por modalidade" },
   { versao: 31, titulo: "Mensalidade por professor, repasse, aviso de pagamento e turma de projeto social" },
   { versao: 30, titulo: "CPF opcional no cadastro e fila de graduação" },
   { versao: 29, titulo: "Categorias de peso do judô 2026, judogi e faixa" },
@@ -38,6 +39,13 @@ export const VERSAO_BANCO_ATUAL = VERSOES_BANCO[0].versao;
 
 // Novidades para mostrar às academias (página /novidades)
 export const NOVIDADES: { data: string; titulo: string; itens: string[] }[] = [
+  { data: "2026-11-27", titulo: "Pix por modalidade, repasses e página nova", itens: [
+    "Mensalidades em abas: Mês, Pix e planos, e Repasses",
+    "Cada modalidade pode ter quem cobra e o próprio Pix (ex.: o judô cobrado pelo professor de judô)",
+    "Repasses do ano inteiro, mês a mês, com prazo, comprovante e aviso no WhatsApp",
+    "Página da academia com botões de WhatsApp e “Como chegar”, modalidades em cartões e rodapé",
+    "Faixa do topo: escolha faixa preta, na cor da academia, uma linha fina ou nenhuma",
+  ] },
   { data: "2026-11-27", titulo: "Mensalidades por professor e recibo novo", itens: [
     "Academia com vários professores: cada um pode receber as mensalidades das turmas dele, com o próprio Pix",
     "Repasse do mês: o professor registra quanto passou para a academia, com comprovante, e o admin confere",

@@ -8393,6 +8393,503 @@ insert into versoes_banco (versao) values (31) on conflict do nothing;
 
 
 -- #####################################################################
+-- PARTE 30F — ATUALIZAÇÃO 32
+-- #####################################################################
+
+-- =====================================================================
+-- MA ACADEMIAS — ATUALIZAÇÃO 32
+-- • Cada modalidade pode ter quem cobra (a academia ou um professor) e um Pix próprio
+--   (ex.: na ATS, o judô é cobrado pelo professor de judô, com o Pix dele)
+-- • Plano e mensalidade sabem de qual modalidade são
+-- • Dia do repasse do professor para a academia (padrão: dia 10 do mês seguinte)
+-- Rode no SQL Editor. NÃO apaga dados (pode rodar de novo sem problema).
+-- =====================================================================
+
+do $$ begin
+  if not exists (select 1 from versoes_banco where versao = 31) then
+    raise exception 'Rode antes o ATUALIZAR-31.sql (e os anteriores que faltarem).';
+  end if;
+end $$;
+
+
+-- ---------- 1. QUEM COBRA E PIX DE CADA MODALIDADE ----------
+alter table modalidades add column if not exists cobrador_id uuid references membros(id) on delete set null;  -- vazio = a academia
+alter table modalidades add column if not exists pix_chave text;   -- vazio = Pix de quem cobra
+alter table modalidades add column if not exists pix_nome  text;
+alter table planos      add column if not exists modalidade_id uuid references modalidades(id) on delete set null;
+alter table cobrancas   add column if not exists modalidade_id uuid references modalidades(id) on delete set null;
+alter table academias   add column if not exists repasse_dia int not null default 10;
+alter table academias drop constraint if exists academias_repasse_dia_check;
+alter table academias add constraint academias_repasse_dia_check check (repasse_dia between 1 and 28);
+
+-- Um aluno pode ter, no mesmo mês, uma mensalidade por modalidade
+alter table cobrancas drop constraint if exists cobrancas_mes_unico;
+alter table cobrancas add constraint cobrancas_mes_unico unique nulls not distinct (membro_id, competencia, recebedor_id, modalidade_id);
+
+-- Trocou quem cobra a modalidade → os planos e os planos dos alunos daquela modalidade acompanham
+create or replace function seguir_cobrador() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.cobrador_id is not distinct from old.cobrador_id then return new; end if;
+  update planos set professor_id = new.cobrador_id where modalidade_id = new.id;
+  update assinaturas set recebedor_id = new.cobrador_id
+   where plano_id in (select id from planos where modalidade_id = new.id);
+  return new;
+end $$;
+drop trigger if exists trg_seguir_cobrador on modalidades;
+create trigger trg_seguir_cobrador after update of cobrador_id on modalidades for each row execute function seguir_cobrador();
+
+-- Quem cobra a modalidade (professor) salva o Pix dela; o admin mexe em tudo pela tabela
+create or replace function salvar_pix_modalidade(p_modalidade uuid, p_chave text, p_nome text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  update modalidades set pix_chave = nullif(trim(p_chave), ''), pix_nome = nullif(trim(p_nome), '')
+   where id = p_modalidade and (sou_admin(academia_id) or cobrador_id in (select meus_membros()));
+  return found;
+end $$;
+grant execute on function salvar_pix_modalidade(uuid, text, text) to authenticated;
+
+-- Pix de cada mensalidade: o da modalidade; se não tiver, o de quem recebe; se não, o da academia
+create or replace function pix_das_cobrancas(p_ids uuid[])
+returns table (id uuid, chave text, nome text, cidade text)
+language sql stable security definer set search_path = public as $$
+  select c.id,
+         coalesce(mo.pix_chave, case when c.recebedor_id is not null then m.pix_chave end,
+                  case when c.recebedor_id is null then a.pix_chave end),
+         case when mo.pix_chave is not null then coalesce(nullif(mo.pix_nome, ''), pf.nome, a.pix_nome, a.nome)
+              when c.recebedor_id is not null then coalesce(nullif(m.pix_nome, ''), pf.nome)
+              else coalesce(nullif(a.pix_nome, ''), a.nome) end,
+         coalesce(nullif(a.pix_cidade, ''), a.cidade, 'BRASIL')
+    from cobrancas c
+    join academias a on a.id = c.academia_id
+    left join modalidades mo on mo.id = c.modalidade_id
+    left join membros m on m.id = c.recebedor_id
+    left join perfis pf on pf.id = m.perfil_id
+   where c.id = any(p_ids)
+     and (c.membro_id in (select meus_membros()) or sou_equipe(c.academia_id));
+$$;
+grant execute on function pix_das_cobrancas(uuid[]) to authenticated;
+
+-- As visões de cobrança trazem a modalidade (no fim, para não quebrar nada)
+create or replace view cobrancas_situacao with (security_invoker = true) as
+select c.id, c.academia_id, c.membro_id, c.competencia, c.vencimento, c.valor, c.status,
+       c.pago_em, c.valor_pago, c.forma, c.recibo_numero, c.comprovante_url, c.registrado_por,
+       case when c.status = 'aberta' and c.vencimento < current_date then
+         case when ac.juros_dias_uteis then dias_uteis_entre(c.vencimento, current_date)
+              else current_date - c.vencimento end
+       else 0 end                                                     as dias_atraso,
+       (c.status = 'aberta' and c.vencimento < current_date)            as atrasada,
+       case when c.status = 'aberta' and c.vencimento < current_date
+            then round(c.valor * ac.multa_pct / 100, 2) else 0 end      as multa,
+       case when c.status = 'aberta' and c.vencimento < current_date
+            then round(c.valor * ac.juros_mes_pct / 100 / 30 *
+                       case when ac.juros_dias_uteis then dias_uteis_entre(c.vencimento, current_date)
+                            else current_date - c.vencimento end, 2)
+            else 0 end                                                  as juros,
+       c.recebedor_id, c.descricao, c.informado_em, c.informado_forma, c.informado_obs,
+       nome_membro(c.recebedor_id)                                      as recebedor_nome,
+       c.modalidade_id
+  from cobrancas c join academias ac on ac.id = c.academia_id;
+
+create or replace view cobrancas_atualizadas with (security_invoker = true) as
+select cs.id, cs.academia_id, cs.membro_id, cs.competencia, cs.vencimento, cs.valor, cs.status,
+       cs.pago_em, cs.valor_pago, cs.forma, cs.recibo_numero, cs.comprovante_url, cs.registrado_por,
+       cs.dias_atraso, cs.atrasada, cs.multa, cs.juros,
+       cs.valor + cs.multa + cs.juros as total_atualizado,
+       cs.recebedor_id, cs.descricao, cs.informado_em, cs.informado_forma, cs.informado_obs, cs.recebedor_nome,
+       cs.modalidade_id
+  from cobrancas_situacao cs;
+
+
+-- ---------- 2. MENSALIDADES DO MÊS SOZINHAS (agora com a modalidade) ----------
+-- (mesma rotina; a parte 4c agora grava a modalidade do plano)
+create or replace function gerar_lembretes() returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  r       record;
+  v_hoje  date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_total int := 0;
+  v_n     int;
+begin
+  -- 1) Cronograma de eventos (pesagem, lutas...)
+  for r in
+    select c.*, e.academia_id, e.titulo as evento, e.modalidade_id, x.mins
+      from cronograma_evento c
+      join eventos e on e.id = c.evento_id
+      cross join unnest(c.avisar_min_antes) as x(mins)
+     where now() >= c.inicio - make_interval(mins => x.mins)
+       and now() <  c.inicio
+  loop
+    insert into lembretes_enviados (chave) values ('crono:' || r.id || ':' || r.mins)
+    on conflict do nothing;
+    if not found then continue; end if;
+
+    insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+    select distinct r.academia_id, d.perfil_id, r.tipo,
+           case r.tipo when 'pesagem' then '⚖️ ' else '🏆 ' end
+             || coalesce(r.titulo, initcap(r.tipo)) || ' em ' || r.mins || ' min',
+           r.evento
+             || coalesce(' — ' || r.classe, '')
+             || coalesce(' ' || array_to_string(r.categorias, ', '), '')
+             || ' às ' || to_char(r.inicio at time zone 'America/Sao_Paulo', 'HH24:MI')
+             || coalesce(' · ' || r.local, ''),
+           '/eventos/' || r.evento_id
+      from (
+        -- inscritos da classe/categoria (e seus responsáveis)
+        select m.perfil_id
+          from inscricoes_evento i
+          join membros m on m.id = i.membro_id
+          join perfis pf on pf.id = m.perfil_id
+         where not r.so_equipe
+           and i.evento_id = r.evento_id
+           and (r.classe is null or i.classe = r.classe)
+           and (r.categorias is null or cardinality(r.categorias) = 0
+                or i.categoria_peso = any(r.categorias))
+           and (r.sexo is null or r.sexo = 'misto' or pf.sexo = r.sexo)
+        union
+        select rs.responsavel_id
+          from inscricoes_evento i
+          join membros m on m.id = i.membro_id
+          join responsaveis rs on rs.dependente_id = m.perfil_id
+         where not r.so_equipe
+           and i.evento_id = r.evento_id
+           and (r.classe is null or i.classe = r.classe)
+           and (r.categorias is null or cardinality(r.categorias) = 0
+                or i.categoria_peso = any(r.categorias))
+        union
+        -- admins e professores da modalidade
+        select m.perfil_id
+          from membros m
+         where m.academia_id = r.academia_id and m.ativo
+           and (m.papel = 'admin'
+                or (m.papel = 'professor' and (r.modalidade_id is null or exists (
+                     select 1 from professores_modalidades pm
+                      where pm.membro_id = m.id and pm.modalidade_id = r.modalidade_id))))
+      ) d
+      left join preferencias_notificacao pn on pn.perfil_id = d.perfil_id
+     where not (r.tipo = any(coalesce(pn.tipos_desligados, '{}')));
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+  end loop;
+
+  -- 2) Aniversários: professor X dias antes; colegas da turma no dia
+  for r in
+    select pa.*, t.professor_id, ac.aviso_aniversario_dias as dias
+      from proximos_aniversarios pa
+      join turmas t     on t.id = pa.turma_id
+      join academias ac on ac.id = pa.academia_id
+     where pa.proximo_aniversario in (v_hoje, v_hoje + ac.aviso_aniversario_dias)
+  loop
+    insert into lembretes_enviados (chave)
+    values ('aniv:' || r.membro_id || ':' || r.turma_id || ':' || r.proximo_aniversario
+            || ':' || (r.proximo_aniversario = v_hoje))
+    on conflict do nothing;
+    if not found then continue; end if;
+
+    if r.proximo_aniversario = v_hoje then
+      insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+      select distinct r.academia_id, m.perfil_id, 'aniversario',
+             '🎂 Hoje é aniversário de ' || coalesce(r.apelido, r.nome) || '!',
+             'Dá os parabéns no treino! Vai fazer ' || r.vai_fazer || ' anos.', '/aniversarios'
+        from matriculas mt join membros m on m.id = mt.membro_id
+       where mt.turma_id = r.turma_id and mt.status = 'ativa' and m.id <> r.membro_id
+      union
+      select r.academia_id, m.perfil_id, 'aniversario',
+             '🎂 Hoje é aniversário de ' || coalesce(r.apelido, r.nome) || '!',
+             'Turma: vai fazer ' || r.vai_fazer || ' anos.', '/aniversarios'
+        from membros m where m.id = r.professor_id;
+    else
+      insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+      select r.academia_id, m.perfil_id, 'aniversario',
+             '🎂 Aniversário em ' || r.dias || ' dias',
+             coalesce(r.apelido, r.nome) || ' faz ' || r.vai_fazer || ' anos em '
+               || to_char(r.proximo_aniversario, 'DD/MM') || '. Bora preparar algo?',
+             '/aniversarios'
+        from membros m where m.id = r.professor_id;
+    end if;
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+  end loop;
+
+  -- 3) Mensalidades: cobrança escalonada (antes, no dia, depois) e pendência
+  for r in
+    select c.*, ac.aviso_vencimento_dias, ac.cobrar_apos_dias, ac.pendencia_apos_dias,
+           m.perfil_id, coalesce(pf.apelido, pf.nome) as nome_aluno,
+           v_hoje - c.vencimento as atraso,
+           case when v_hoje = c.vencimento - ac.aviso_vencimento_dias then 'antes'
+                when v_hoje = c.vencimento then 'hoje'
+                when v_hoje = c.vencimento + ac.cobrar_apos_dias then 'atraso'
+                when v_hoje >= c.vencimento + ac.pendencia_apos_dias then 'pendencia' end as etapa
+      from cobrancas c
+      join academias ac on ac.id = c.academia_id
+      join membros m    on m.id = c.membro_id and m.ativo
+      join perfis pf    on pf.id = m.perfil_id
+     where c.status = 'aberta'
+       and (v_hoje in (c.vencimento - ac.aviso_vencimento_dias, c.vencimento, c.vencimento + ac.cobrar_apos_dias)
+            or v_hoje >= c.vencimento + ac.pendencia_apos_dias)
+  loop
+    insert into lembretes_enviados (chave) values ('venc:' || r.id || ':' || r.etapa) on conflict do nothing;
+    if not found then continue; end if;
+
+    if r.etapa = 'pendencia' then
+      -- anotação só da equipe, aparece na chamada ao lado do nome
+      insert into pendencias (academia_id, membro_id, tipo, titulo, descricao, visivel_aluno, automatica)
+      values (r.academia_id, r.membro_id, 'pagamento', 'Conversar sobre mensalidade atrasada',
+              'Mensalidade de ' || to_char(r.competencia, 'MM/YYYY') || ' com ' || r.atraso || ' dias de atraso.',
+              false, true);
+    else
+      insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+      select r.academia_id, d.pid, 'vencimento',
+             case r.etapa when 'antes' then '💳 Mensalidade vence em ' || r.aviso_vencimento_dias || ' dias'
+                          when 'hoje'  then '💳 Mensalidade vence hoje'
+                          else '⚠️ Mensalidade em atraso' end,
+             'Mensalidade de ' || to_char(r.competencia, 'MM/YYYY') || ' — R$ '
+               || replace(to_char(r.valor, 'FM999990.00'), '.', ',')
+               || case when r.etapa = 'atraso' then ' (venceu em ' || to_char(r.vencimento, 'DD/MM') || '). Pague pelo app com Pix.'
+                       else ', vencimento ' || to_char(r.vencimento, 'DD/MM') || '.' end,
+             '/mensalidades'
+        from (select r.perfil_id as pid
+              union
+              select responsavel_id from responsaveis
+               where dependente_id = r.perfil_id and principal) d;
+    end if;
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+  end loop;
+
+  -- 4) Aluno sumido (sem falta justificada) → professor da turma e admins
+  for r in
+    select u.membro_id, u.academia_id, u.ultima_aula, pf.nome, pf.apelido,
+           v_hoje - u.ultima_aula as dias
+      from ultima_presenca u
+      join membros m    on m.id = u.membro_id
+      join perfis pf    on pf.id = m.perfil_id
+      join academias ac on ac.id = u.academia_id
+     where u.ultima_aula is not null
+       and v_hoje - u.ultima_aula >= ac.alerta_dias_sem_vir
+       and not exists (select 1 from ausencias j
+                        where j.membro_id = u.membro_id and j.status <> 'nao_justificada'
+                          and v_hoje between j.de and j.ate)
+  loop
+    insert into lembretes_enviados (chave)
+    values ('sumido:' || r.membro_id || ':' || r.ultima_aula) on conflict do nothing;
+    if not found then continue; end if;
+    insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+    select distinct r.academia_id, m.perfil_id, 'falta',
+           '👀 ' || coalesce(r.apelido, r.nome) || ' sumiu',
+           'Não vem há ' || r.dias || ' dias. Que tal mandar uma mensagem?',
+           '/alunos/' || r.membro_id
+      from membros m
+     where m.academia_id = r.academia_id and m.ativo
+       and (m.papel = 'admin' or m.id in (
+             select t.professor_id from matriculas mt join turmas t on t.id = mt.turma_id
+              where mt.membro_id = r.membro_id and mt.status = 'ativa'));
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+  end loop;
+
+  -- 4b) Reengajamento: o próprio aluno recebe "sentimos sua falta"
+  for r in
+    select u.membro_id, u.academia_id, u.ultima_aula, m.perfil_id, coalesce(pf.apelido, pf.nome) as nome,
+           ac.nome as academia, v_hoje - u.ultima_aula as dias,
+           (select min(case when h.dia_semana >= extract(dow from v_hoje) then h.dia_semana - extract(dow from v_hoje)
+                            else h.dia_semana + 7 - extract(dow from v_hoje) end)
+              from matriculas mt join horarios h on h.turma_id = mt.turma_id
+             where mt.membro_id = u.membro_id and mt.status = 'ativa')::int as em_dias
+      from ultima_presenca u
+      join membros m    on m.id = u.membro_id
+      join perfis pf    on pf.id = m.perfil_id
+      join academias ac on ac.id = u.academia_id
+     where u.ultima_aula is not null
+       and v_hoje - u.ultima_aula >= ac.reengajar_dias
+       and not exists (select 1 from ausencias j
+                        where j.membro_id = u.membro_id and j.status <> 'nao_justificada'
+                          and v_hoje between j.de and j.ate)
+  loop
+    insert into lembretes_enviados (chave) values ('volta:' || r.membro_id || ':' || r.ultima_aula) on conflict do nothing;
+    if not found then continue; end if;
+    insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+    select r.academia_id, d.pid, 'reengajar', '🥋 Sentimos sua falta, ' || r.nome || '!',
+           'Faz ' || r.dias || ' dias que você não treina. '
+             || case when r.em_dias = 0 then 'Tem aula hoje, bora?'
+                     when r.em_dias = 1 then 'Tem aula amanhã, te esperamos!'
+                     when r.em_dias is not null then 'A próxima aula da sua turma é em ' || r.em_dias || ' dias.'
+                     else 'Volta pro tatame!' end,
+           '/calendario'
+      from (select r.perfil_id as pid
+            union
+            select responsavel_id from responsaveis where dependente_id = r.perfil_id and principal) d;
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+  end loop;
+
+  -- 4c) Gera as mensalidades do mês sozinho (uma vez por dia, sem duplicar)
+  insert into lembretes_enviados (chave) values ('mens:' || v_hoje) on conflict do nothing;
+  if found then
+    insert into cobrancas (academia_id, membro_id, competencia, vencimento, valor, recebedor_id, descricao, modalidade_id)
+    select m.academia_id, s.membro_id, date_trunc('month', v_hoje)::date,
+           least(date_trunc('month', v_hoje)::date + (s.dia_vencimento - 1),
+                 (date_trunc('month', v_hoje) + interval '1 month - 1 day')::date),
+           s.valor, s.recebedor_id, pl.nome, pl.modalidade_id
+      from assinaturas s
+      join membros m    on m.id = s.membro_id and m.ativo
+      join academias ac on ac.id = m.academia_id and ac.gerar_mensalidades_auto
+      left join planos pl on pl.id = s.plano_id
+     where s.ativa
+    on conflict (membro_id, competencia, recebedor_id, modalidade_id) do nothing;
+  end if;
+
+  -- 4d) Segunda-feira: lembrete de peso para quem vai competir
+  if extract(dow from v_hoje) = 1 then
+    for r in
+      select distinct m.id as membro_id, m.perfil_id, e.academia_id, e.titulo
+        from inscricoes_evento i
+        join eventos e    on e.id = i.evento_id and e.tipo = 'campeonato'
+                         and e.inicio between now() and now() + interval '60 days'
+        join membros m    on m.id = i.membro_id and m.ativo
+        join academias ac on ac.id = e.academia_id and ac.lembrete_peso_semanal
+    loop
+      insert into lembretes_enviados (chave) values ('peso:' || r.membro_id || ':' || v_hoje) on conflict do nothing;
+      if not found then continue; end if;
+      insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+      select r.academia_id, d.pid, 'peso', '⚖️ Segunda é dia de pesar',
+             'Registre seu peso no app para acompanhar a categoria no ' || r.titulo || '.', '/meu'
+        from (select r.perfil_id as pid
+              union
+              select responsavel_id from responsaveis where dependente_id = r.perfil_id and principal) d;
+      get diagnostics v_n = row_count;
+      v_total := v_total + v_n;
+    end loop;
+  end if;
+
+  -- 4e) Domingo à noite: resumo da semana para professores e admins
+  if extract(dow from v_hoje) = 0 and extract(hour from now() at time zone 'America/Sao_Paulo') >= 18 then
+    for r in
+      select m.id, m.perfil_id, m.academia_id, m.papel
+        from membros m join academias ac on ac.id = m.academia_id and ac.ativa
+       where m.ativo and m.papel in ('admin', 'professor')
+    loop
+      insert into lembretes_enviados (chave) values ('resumo:' || r.id || ':' || v_hoje) on conflict do nothing;
+      if not found then continue; end if;
+      insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+      values (r.academia_id, r.perfil_id, 'resumo', '📊 Resumo da semana',
+        (select count(*) from presencas p join aulas a on a.id = p.aula_id join turmas t on t.id = a.turma_id
+          where t.academia_id = r.academia_id and a.data between v_hoje - 6 and v_hoje
+            and (r.papel = 'admin' or t.professor_id = r.id)) || ' presenças · '
+        || (select count(*) from painel_alunos pa where pa.academia_id = r.academia_id and pa.ativo
+              and pa.dias_sem_vir >= 7 and not pa.afastado) || ' alunos sumidos · '
+        || (select count(*) from proximos_aniversarios an where an.academia_id = r.academia_id
+              and an.proximo_aniversario between v_hoje + 1 and v_hoje + 7) || ' aniversários na semana · '
+        || (select count(*) from sugestoes_graduacao sg where sg.academia_id = r.academia_id) || ' prontos para graduar'
+        || case when r.papel = 'admin' then ' · '
+             || (select count(*) from cobrancas c where c.academia_id = r.academia_id and c.status = 'aberta'
+                   and c.vencimento < v_hoje) || ' mensalidades atrasadas' else '' end,
+        '/');
+      v_total := v_total + 1;
+    end loop;
+  end if;
+
+  -- 4f) Aniversário de academia: 6 meses, 1 ano, 2 anos...
+  for r in
+    select m.id, m.perfil_id, m.academia_id, coalesce(pf.apelido, pf.nome) as nome, m.entrou_em,
+           (extract(year from age(v_hoje, m.entrou_em)) * 12 + extract(month from age(v_hoje, m.entrou_em)))::int as meses
+      from membros m join perfis pf on pf.id = m.perfil_id
+     where m.ativo and m.papel = 'aluno' and m.entrou_em < v_hoje
+       and extract(day from m.entrou_em) = extract(day from v_hoje)
+  loop
+    if not (r.meses = 6 or (r.meses >= 12 and r.meses % 12 = 0)) then continue; end if;
+    insert into lembretes_enviados (chave) values ('casa:' || r.id || ':' || r.meses) on conflict do nothing;
+    if not found then continue; end if;
+    insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+    select r.academia_id, d.pid, 'conquista',
+           '🎉 ' || case when r.meses = 6 then '6 meses' when r.meses = 12 then '1 ano' else (r.meses / 12) || ' anos' end
+             || ' de academia!',
+           case when d.equipe then r.nome || ' completa hoje ' else 'Hoje você completa ' end
+             || case when r.meses = 6 then '6 meses' when r.meses = 12 then '1 ano' else (r.meses / 12) || ' anos' end
+             || ' de treino com a gente. 👏', '/'
+      from (select r.perfil_id as pid, false as equipe
+            union
+            select m2.perfil_id, true from membros m2
+             where m2.academia_id = r.academia_id and m2.ativo and m2.papel = 'admin') d;
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+  end loop;
+
+  -- 4g) Janeiro: carteirinha do ano nova disponível
+  if extract(month from v_hoje) = 1 then
+    for r in
+      select m.id, m.perfil_id, m.academia_id from membros m
+        join academias ac on ac.id = m.academia_id and coalesce((ac.modulos->>'carteirinha')::boolean, true)
+       where m.ativo and m.papel = 'aluno'
+    loop
+      insert into lembretes_enviados (chave) values ('cart:' || r.id || ':' || extract(year from v_hoje)) on conflict do nothing;
+      if not found then continue; end if;
+      insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+      values (r.academia_id, r.perfil_id, 'carteirinha', '🪪 Carteirinha ' || extract(year from v_hoje) || ' liberada',
+              'Confira sua foto e baixe a carteirinha nova no app.', '/carteirinha');
+      v_total := v_total + 1;
+    end loop;
+  end if;
+
+  -- 4h) Graduação sugerida: avisa o professor uma vez por faixa
+  for r in
+    select sg.*, t.professor_id
+      from sugestoes_graduacao sg
+      left join lateral (
+        select tu.professor_id from matriculas mt join turmas tu on tu.id = mt.turma_id
+         where mt.membro_id = sg.membro_id and tu.modalidade_id = sg.modalidade_id and mt.status = 'ativa'
+         limit 1) t on true
+  loop
+    insert into lembretes_enviados (chave)
+    values ('grad:' || r.membro_id || ':' || r.modalidade_id || ':' || r.faixa || ':' || r.desde) on conflict do nothing;
+    if not found then continue; end if;
+    insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+    select distinct r.academia_id, m.perfil_id, 'graduacao', '🥋 Pronto para graduar: ' || coalesce(r.apelido, r.nome),
+           r.aulas_na_faixa || ' aulas e ' || r.meses_na_faixa || ' meses na faixa ' || lower(r.faixa)
+             || ' (' || r.modalidade || '). Próxima: ' || lower(r.proxima_faixa) || '.',
+           '/alunos/' || r.membro_id
+      from membros m
+     where m.academia_id = r.academia_id and m.ativo
+       and (m.id = r.professor_id or m.papel = 'admin');
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+  end loop;
+
+  -- 5) Pendências visíveis ao aluno: lembrete até 2h antes da aula dele
+  for r in
+    select distinct pe.id, pe.academia_id, pe.titulo, pe.descricao, m.perfil_id
+      from pendencias pe
+      join membros m     on m.id = pe.membro_id and m.ativo
+      join matriculas mt on mt.membro_id = m.id and mt.status = 'ativa'
+      join horarios h    on h.turma_id = mt.turma_id
+     where pe.status = 'aberta' and pe.visivel_aluno
+       and h.dia_semana = extract(dow from v_hoje)::int
+       and v_hoje >= h.vale_de and (h.vale_ate is null or v_hoje <= h.vale_ate)
+       and (now() at time zone 'America/Sao_Paulo')::time
+           between h.hora_inicio - interval '2 hours' and h.hora_inicio
+  loop
+    insert into lembretes_enviados (chave) values ('pend:' || r.id || ':' || v_hoje)
+    on conflict do nothing;
+    if not found then continue; end if;
+    insert into notificacoes (academia_id, perfil_id, tipo, titulo, texto, link)
+    select r.academia_id, d.pid, 'pendencia', '📌 Lembrete para o treino de hoje',
+           r.titulo || coalesce(' — ' || r.descricao, ''), '/pendencias'
+      from (select r.perfil_id as pid
+            union
+            select responsavel_id from responsaveis
+             where dependente_id = r.perfil_id and principal) d;
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+  end loop;
+
+  return v_total;
+end $$;
+
+
+insert into versoes_banco (versao) values (32) on conflict do nothing;
+
+
+-- #####################################################################
 -- PARTE 31 — ACADEMIAS PILOTO
 -- #####################################################################
 
@@ -8406,13 +8903,18 @@ insert into versoes_banco (versao) values (31) on conflict do nothing;
 -- Pode rodar de novo quando quiser: ele apaga o piloto antigo e recria,
 -- com as datas sempre atualizadas em relação a hoje.
 --
--- Cria:
+-- Cria (histórico desde julho de 2025, para os gráficos ficarem cheios):
 --   • Academia Piloto (completa, todos os módulos ligados)
 --   • Clube de Luta Exemplo (simples, só para o diretório/mapa)
---   • 4 modalidades, 4 professores, 1 admin, 16 alunos, 4 crianças,
---     2 responsáveis, 6 turmas, horários da semana
---   • 8 semanas de chamadas (com atrasos e um aluno "sumido")
---   • faixas, histórico de peso, classes e categorias de peso
+--   • 4 modalidades, um professor para cada, 1 admin que também dá aula,
+--     1 dona que é só admin, 24 alunos, 4 crianças, 5 crianças do projeto social,
+--     2 responsáveis, 7 turmas (uma de projeto social), horários da semana
+--   • chamadas desde jul/2025, com férias, feriados, atrasos e um aluno "sumido"
+--   • histórico de faixas, peso de 14 em 14 dias (uns sobem, outros descem,
+--     outros cortam peso antes dos campeonatos), classes e categorias de peso
+--   • fotos (bonequinhos) de quase todos os alunos e de toda a equipe
+--   • mensalidades desde jul/2025: jiu-jitsu e muay thai pela academia;
+--     judô e taekwondo cobrados pelos professores, com repasse de 40%
 --   • campeonato com inscritos, cronograma de pesagem por categoria,
 --     prova de faixa, eventos, feriado e um evento de teste de lembrete
 --   • ausências avisadas (justificada, não justificada e pendente),
@@ -8426,7 +8928,8 @@ insert into versoes_banco (versao) values (31) on conflict do nothing;
 --
 -- Logins de teste: crie no Supabase em Authentication → Add user
 -- (marque "Auto Confirm User"), com qualquer senha:
---   admin.piloto@example.com        → admin da academia
+--   admin.piloto@example.com        → admin da academia (também dá aula de jiu-jitsu)
+--   dona.piloto@example.com         → dona da academia (só admin, não dá aula)
 --   prof.piloto@example.com         → professor de jiu-jitsu
 --   aluno.piloto@example.com        → Aluno 01
 --   responsavel.piloto@example.com  → responsável pela Criança 01 e 02
@@ -8451,6 +8954,9 @@ begin
   end if;
   if not exists (select 1 from pg_proc where proname = 'ajustar_ao_plano') then
     raise exception 'Rode antes os arquivos ATUALIZAR-08, 09 e 10.';
+  end if;
+  if not exists (select 1 from versoes_banco where versao = 32) then
+    raise exception 'Rode antes o ATUALIZAR-32.sql (e os anteriores que faltarem).';
   end if;
 end $$;
 
@@ -8493,6 +8999,9 @@ declare
   mat uuid; post uuid; v_grupo uuid := gen_random_uuid();
   formas text[] := array['pix','cartao','dinheiro','pix'];
   hoje date := current_date;
+  v_inicio date := date '2025-07-01';   -- começo do histórico de demonstração
+  dona uuid; t_social uuid; social uuid[] := '{}';
+  plano_judo uuid; plano_judok uuid; plano_tkd uuid;
 begin
   -- =================================================================
   -- ACADEMIAS
@@ -8585,6 +9094,13 @@ begin
   pr_tkd  := pil_pessoa(ac, 'Professor Taekwondo',   'prof.tkd.piloto@example.com',     'M', '1988-01-25', 'professor');
   -- O admin também dá aula de jiu-jitsu (mostra que dá pra ter os dois papéis)
   pr_jj_admin := pil_pessoa(ac, 'Admin Piloto', 'admin.piloto@example.com', 'M', '1985-05-10', 'professor');
+  -- A dona: só admin (não dá aula), vê tudo
+  dona := pil_pessoa(ac, 'Dona Piloto', 'dona.piloto@example.com', 'F', '1981-02-14', 'admin');
+  -- Foto (bonequinho) e WhatsApp de toda a equipe
+  update perfis set foto_url = 'https://api.dicebear.com/9.x/adventurer/svg?seed=' || replace(nome, ' ', '') || '&backgroundColor=b6e3f4,c0aede,d1d4f9',
+                    telefone = coalesce(telefone, '550000000' || (500 + abs(hashtext(email)) % 400))
+   where email in ('admin.piloto@example.com', 'dona.piloto@example.com', 'prof.piloto@example.com', 'prof.judo.piloto@example.com',
+                   'prof.muaythai.piloto@example.com', 'prof.tkd.piloto@example.com');
 
   insert into professores_modalidades (membro_id, modalidade_id, whatsapp_publico, bio, graduacao) values
     (pr_jj,       mo_jj,   '5500000000001', 'Faixa preta, 15 anos de tatame. Foco em competição.', 'Faixa preta 2º grau'),
@@ -8611,23 +9127,23 @@ begin
 
   insert into horarios (turma_id, dia_semana, hora_inicio, hora_fim, tipo_treino, local, vale_de) values
     -- Jiu-jitsu adulto: seg leve, qua pesado, sex técnico
-    (t_jj, 1, '19:00', '20:30', 'leve',    'Tatame 1', hoje - 120),
-    (t_jj, 3, '19:00', '20:30', 'pesado',  'Tatame 1', hoje - 120),
-    (t_jj, 5, '19:00', '20:30', 'técnico', 'Tatame 1', hoje - 120),
-    (t_jjk, 2, '17:00', '18:00', 'kids',   'Tatame 1', hoje - 120),
-    (t_jjk, 4, '17:00', '18:00', 'kids',   'Tatame 1', hoje - 120),
+    (t_jj, 1, '19:00', '20:30', 'leve',    'Tatame 1', v_inicio),
+    (t_jj, 3, '19:00', '20:30', 'pesado',  'Tatame 1', v_inicio),
+    (t_jj, 5, '19:00', '20:30', 'técnico', 'Tatame 1', v_inicio),
+    (t_jjk, 2, '17:00', '18:00', 'kids',   'Tatame 1', v_inicio),
+    (t_jjk, 4, '17:00', '18:00', 'kids',   'Tatame 1', v_inicio),
     -- Judô: ter/qui
-    (t_judo, 2, '19:00', '20:30', 'técnico', 'Tatame 2', hoje - 120),
-    (t_judo, 4, '19:00', '20:30', 'randori', 'Tatame 2', hoje - 120),
-    (t_judok, 6, '09:00', '10:00', 'kids',   'Tatame 2', hoje - 120),
+    (t_judo, 2, '19:00', '20:30', 'técnico', 'Tatame 2', v_inicio),
+    (t_judo, 4, '19:00', '20:30', 'randori', 'Tatame 2', v_inicio),
+    (t_judok, 6, '09:00', '10:00', 'kids',   'Tatame 2', v_inicio),
     -- Muay Thai: seg/qua (mesmo horário do jiu-jitsu, outro espaço)
-    (t_mt, 1, '19:00', '20:00', 'técnico', 'Sala de luta', hoje - 120),
-    (t_mt, 3, '19:00', '20:00', 'pesado',  'Sala de luta', hoje - 120),
+    (t_mt, 1, '19:00', '20:00', 'técnico', 'Sala de luta', v_inicio),
+    (t_mt, 3, '19:00', '20:00', 'pesado',  'Sala de luta', v_inicio),
     -- Taekwondo: seg e qua, três horários seguidos
-    (t_tkd, 1, '16:00', '17:00', 'kids',    'Tatame 2', hoje - 120),
-    (t_tkd, 1, '17:00', '18:00', 'técnico', 'Tatame 2', hoje - 120),
-    (t_tkd, 3, '16:00', '17:00', 'kids',    'Tatame 2', hoje - 120),
-    (t_tkd, 3, '17:00', '18:00', 'poomsae', 'Tatame 2', hoje - 120);
+    (t_tkd, 1, '16:00', '17:00', 'kids',    'Tatame 2', v_inicio),
+    (t_tkd, 1, '17:00', '18:00', 'técnico', 'Tatame 2', v_inicio),
+    (t_tkd, 3, '16:00', '17:00', 'kids',    'Tatame 2', v_inicio),
+    (t_tkd, 3, '17:00', '18:00', 'poomsae', 'Tatame 2', v_inicio);
 
   -- =================================================================
   -- ALUNOS (16 jovens/adultos) — idades e pesos variados
@@ -8647,10 +9163,12 @@ begin
   -- Telefone (WhatsApp), "aluno desde", foto para metade (a outra metade
   -- mostra o bonequinho padrão) e último acesso ao site
   for i in 1..16 loop
-    update membros set entrou_em = hoje - (60 + i * 37) where id = alunos[i];
+    -- 1 a 6 já treinavam antes do histórico; 7 a 16 foram entrando mês a mês
+    update membros set entrou_em = case when i <= 6 then v_inicio - (400 - i * 40) else least(hoje - 20, v_inicio + (i - 6) * 34) end
+     where id = alunos[i];
     update perfis set
       telefone = '55000000002' || lpad(i::text, 2, '0'),
-      foto_url = case when i % 2 = 1
+      foto_url = case when i % 5 <> 0
                       then 'https://api.dicebear.com/9.x/adventurer/svg?seed=Aluno' || i end,
       ultimo_acesso = case when i % 3 <> 0 then now() - make_interval(hours => i * 9) end
      where id = (select perfil_id from membros where id = alunos[i]);
@@ -8712,7 +9230,9 @@ begin
     (t_jjk, criancas[1], hoje - 200), (t_jjk, criancas[2], hoje - 200),
     (t_judok, criancas[3], hoje - 200), (t_judok, criancas[4], hoje - 200),
     (t_tkd, criancas[1], hoje - 120);
-  update membros set entrou_em = hoje - 200 where id = any(criancas);
+  update membros set entrou_em = v_inicio + 20 * array_position(criancas, id) where id = any(criancas);
+  update perfis set foto_url = 'https://api.dicebear.com/9.x/adventurer/svg?seed=' || replace(nome, ' ', '')
+   where id in (select perfil_id from membros where id = any(criancas));
   update matriculas set desde = hoje - 10 where membro_id = alunos[15];
   -- Jiu-jitsu Kids lotado, com fila de espera
   update turmas set vagas = 2 where id = t_jjk;
@@ -8729,56 +9249,79 @@ begin
                     case when i % 3 = 0 then 'F' else 'M' end,
                     make_date(case when i in (19, 20) then 2014 + (i % 3) else 1985 + (i * 3) % 25 end, 1 + i % 12, 1 + i % 27), 'aluno');
     alunos := alunos || m;
-    update membros set entrou_em = hoje - (30 + i * 9) where id = m;
+    update membros set entrou_em = v_inicio + 60 + (i - 17) * 35 where id = m;
     update perfis set telefone = '5500000000' || (300 + i),
-                      foto_url = case when i % 2 = 0 then 'https://api.dicebear.com/9.x/adventurer/svg?seed=Aluno' || i end
+                      foto_url = case when i % 4 <> 1 then 'https://api.dicebear.com/9.x/adventurer/svg?seed=Aluno' || i end
      where id = (select perfil_id from membros where id = m);
     insert into matriculas (turma_id, membro_id, desde)
     values ((array[t_judo, t_judo, t_judok, t_judok, t_mt, t_mt, t_tkd, t_tkd])[i - 16], m, hoje - 150);
   end loop;
 
-  -- =================================================================
-  -- CHAMADAS DAS ÚLTIMAS 8 SEMANAS
-  -- Cada aluno tem uma "frequência" diferente; alguns atrasam;
-  -- o Aluno 07 sumiu há 3 semanas (para o alerta de faltas).
-  -- =================================================================
-  for h in select * from horarios where turma_id in (t_jj, t_jjk, t_judo, t_judok, t_mt, t_tkd) loop
-    for d in select g::date from generate_series(hoje - 56, hoje - 1, interval '1 day') g
-             where extract(dow from g)::int = h.dia_semana loop
-
-      insert into aulas (turma_id, horario_id, data, hora_inicio, hora_fim, tipo_treino, observacao)
-      values (h.turma_id, h.id, d, h.hora_inicio, h.hora_fim, h.tipo_treino,
-              case when h.tipo_treino = 'pesado' then 'Rola de 6 min, troca a cada round.'
-                   when h.tipo_treino = 'técnico' then 'Passagem de guarda e raspagens.' end)
-      on conflict (turma_id, data, hora_inicio) do nothing
-      returning id into v_aula;
-
-      if v_aula is null then continue; end if;
-
-      for m in select membro_id from matriculas
-               where turma_id = h.turma_id and status = 'ativa' and desde <= d loop
-        k := array_position(alunos, m);
-        v_chance := case
-          when k in (1, 2)   then 95   -- os mais assíduos (empate no topo)
-          when k in (3, 8)   then 85
-          when k = 7 and d > hoje - 21 then 0   -- sumiu
-          when k is null     then 80   -- crianças
-          else 55 + (coalesce(k, 1) * 3) % 30 end;
-        v_hash := abs(hashtext((select perfil_id from membros where id = m)::text || d::text || h.hora_inicio::text));
-        if v_hash % 100 < v_chance then
-          insert into presencas (aula_id, membro_id, metodo, chegou_em, atraso_min, confirmado_por)
-          values (v_aula, m,
-                  (array['manual','qr_fixo','qr_fixo','facial'])[1 + v_hash % 4],
-                  (d + h.hora_inicio)::timestamp at time zone 'America/Sao_Paulo',
-                  case when k = 4 then 10 + v_hash % 15          -- o atrasado de sempre
-                       when v_hash % 10 = 0 then 5 + v_hash % 20  -- atraso eventual
-                       else 0 end,
-                  (select professor_id from turmas where id = h.turma_id));
-        end if;
-      end loop;
-      v_aula := null;
-    end loop;
+  -- Turma de projeto social (sem mensalidade): judô para crianças do bairro, sábado
+  insert into turmas (academia_id, modalidade_id, professor_id, nome, publico, vagas, cor, tipo)
+    values (ac, mo_judo, pr_judo, 'Judô Social', 'infantil · projeto social', 20, '#16a34a', 'social') returning id into t_social;
+  insert into horarios (turma_id, dia_semana, hora_inicio, hora_fim, tipo_treino, local, vale_de)
+    values (t_social, 6, '10:00', '11:00', 'kids', 'Tatame 2', v_inicio);
+  for i in 1..5 loop
+    m := pil_pessoa(ac, 'Criança Social ' || lpad(i::text, 2, '0'), 'social' || lpad(i::text, 2, '0') || '.piloto@example.com',
+                    case when i % 2 = 0 then 'F' else 'M' end, make_date(2014 + i % 4, 1 + i * 2, 5 + i), 'aluno');
+    social := social || m;
+    update membros set entrou_em = v_inicio + 30 * i where id = m;
+    update perfis set foto_url = case when i <> 3 then 'https://api.dicebear.com/9.x/adventurer/svg?seed=Social' || i end
+     where id = (select perfil_id from membros where id = m);
+    insert into matriculas (turma_id, membro_id, desde) values (t_social, m, v_inicio + 30 * i);
   end loop;
+
+  -- Cada matrícula começa no dia em que o aluno entrou
+  update matriculas mt set desde = mb.entrou_em
+    from membros mb where mb.id = mt.membro_id and mb.academia_id = ac;
+
+  -- =================================================================
+  -- CHAMADAS DESDE JULHO DE 2025
+  -- Cada aluno tem uma "frequência" diferente; alguns atrasam; nas férias
+  -- (julho, dezembro e janeiro) vem menos gente; o Aluno 07 sumiu há 3 semanas.
+  -- =================================================================
+  insert into aulas (turma_id, horario_id, data, hora_inicio, hora_fim, tipo_treino, observacao)
+  select hr.turma_id, hr.id, g::date, hr.hora_inicio, hr.hora_fim, hr.tipo_treino,
+         case when hr.tipo_treino = 'pesado' then 'Rola de 6 min, troca a cada round.'
+              when hr.tipo_treino = 'técnico' then 'Passagem de guarda e raspagens.' end
+    from horarios hr
+    join turmas tu on tu.id = hr.turma_id and tu.academia_id = ac
+    cross join generate_series(v_inicio, hoje - 1, interval '1 day') g
+   where extract(dow from g)::int = hr.dia_semana
+  on conflict (turma_id, data, hora_inicio) do nothing;
+
+  -- Feriados nacionais e o recesso de fim de ano: aula cancelada
+  update aulas au set status = 'cancelada', observacao = 'Feriado'
+    from turmas tu
+   where tu.id = au.turma_id and tu.academia_id = ac
+     and (to_char(au.data, 'MM-DD') in ('09-07', '10-12', '11-02', '11-15', '11-20', '12-25', '01-01', '04-21', '05-01', '06-04')
+          or au.data between date '2025-12-22' and date '2026-01-04');
+
+  insert into presencas (aula_id, membro_id, metodo, chegou_em, atraso_min, confirmado_por)
+  select au.id, mt.membro_id,
+         (array['manual','qr_fixo','qr_fixo','facial'])[1 + z.hs % 4],
+         (au.data + au.hora_inicio)::timestamp at time zone 'America/Sao_Paulo',
+         case when z.kk = 4 then 10 + z.hs % 15           -- o atrasado de sempre
+              when z.hs % 10 = 0 then 5 + z.hs % 20       -- atraso eventual
+              else 0 end,
+         tu.professor_id
+    from aulas au
+    join turmas tu on tu.id = au.turma_id and tu.academia_id = ac
+    join matriculas mt on mt.turma_id = au.turma_id and mt.desde <= au.data
+                      and (mt.ate is null or au.data <= mt.ate)
+                      and (mt.status <> 'trancada' or au.data < hoje - 30)
+    cross join lateral (select array_position(alunos, mt.membro_id) as kk,
+                               abs(hashtext(mt.membro_id::text || au.data::text || au.hora_inicio::text)) as hs) z
+   where au.status = 'normal'
+     and z.hs % 100 < (case
+           when z.kk in (1, 2) then 95                   -- os mais assíduos
+           when z.kk in (3, 8) then 85
+           when z.kk = 7 and au.data > hoje - 21 then 0  -- sumiu
+           when z.kk is null then 80                     -- crianças
+           else 55 + (z.kk * 3) % 30 end
+         - case when extract(month from au.data) in (1, 7) then 25 when extract(month from au.data) = 12 then 15 else 0 end
+         + case when extract(month from au.data) in (3, 9, 10) then 5 else 0 end);
 
   -- Uma aula cancelada (feriado) para aparecer no calendário
   update aulas set status = 'cancelada', observacao = 'Feriado municipal'
@@ -8811,59 +9354,74 @@ begin
    where id = alunos[13];
 
   -- =================================================================
-  -- FAIXAS
+  -- FAIXAS (com histórico: cada um troca de faixa a cada 7 a 12 meses de treino)
   -- =================================================================
-  for i in 1..16 loop
-    insert into graduacoes (membro_id, modalidade_id, faixa, grau, data, registrado_por)
-    select alunos[i], t.modalidade_id,
-           (mo.graduacoes)[1 + (i % greatest(array_length(mo.graduacoes, 1) - 1, 1))],
-           i % 4, hoje - (30 * (1 + i % 6)), t.professor_id
-      from matriculas mt join turmas t on t.id = mt.turma_id
-      join modalidades mo on mo.id = t.modalidade_id
-     where mt.membro_id = alunos[i];
-  end loop;
-  insert into graduacoes (membro_id, modalidade_id, faixa, grau, registrado_por)
-  select c, t.modalidade_id, 'Branca', 2, t.professor_id
-    from unnest(criancas) c
-    join matriculas mt on mt.membro_id = c
-    join turmas t on t.id = mt.turma_id;
-  -- Faixas e peso dos alunos 17 a 24
-  insert into graduacoes (membro_id, modalidade_id, faixa, grau, data, registrado_por)
-  select alunos[x], t.modalidade_id, mo.graduacoes[1 + x % 3], x % 3, hoje - (40 + x * 5), t.professor_id
-    from generate_series(17, 24) g(x)
-    join matriculas mt on mt.membro_id = alunos[x]
-    join turmas t on t.id = mt.turma_id
-    join modalidades mo on mo.id = t.modalidade_id;
-  if p_primeira then
-    insert into medidas (perfil_id, data, peso_kg, altura_cm)
-    select (select perfil_id from membros where id = alunos[x]), hoje - mm.n * 30, 62 + x * 1.5 - mm.n * 0.4, 168 + x % 12
-      from generate_series(17, 24) g(x), generate_series(0, 3) mm(n);
-  end if;
-
-  -- Histórico: Aluno 01 trocou de faixa no jiu-jitsu
   insert into graduacoes (membro_id, modalidade_id, faixa, grau, data, registrado_por, observacao)
-  values (alunos[1], mo_jj, 'Branca', 4, hoje - 400, pr_jj, 'Primeira faixa'),
-         (alunos[1], mo_jj, 'Azul', 1, hoje - 20, pr_jj, 'Graduação de fim de semestre');
+  select x.membro_id, x.modalidade_id, x.graduacoes[1 + j.n],
+         case when j.n = x.total then x.kk % 4 else 0 end,
+         x.desde + j.n * x.passo, x.professor_id,
+         case when j.n = 0 then 'Primeira faixa' else 'Exame de faixa' end
+    from (select mt.membro_id, tu.modalidade_id, mo.graduacoes, tu.professor_id, mt.desde, z.kk,
+                 (210 + (z.kk % 4) * 45) * z.ritmo as passo,
+                 least(array_length(mo.graduacoes, 1) - 2, greatest(0, (hoje - mt.desde) / ((210 + (z.kk % 4) * 45) * z.ritmo))) as total
+            from matriculas mt
+            join turmas tu on tu.id = mt.turma_id and tu.academia_id = ac
+            join modalidades mo on mo.id = tu.modalidade_id
+            -- no jiu-jitsu a faixa demora o dobro
+            cross join lateral (select coalesce(array_position(alunos, mt.membro_id), 3) as kk,
+                                       case when tu.modalidade_id = mo_jj then 2 else 1 end as ritmo) z
+           where mt.membro_id = any(alunos)) x
+    cross join lateral generate_series(0, x.total) j(n);
+  -- Crianças: faixa branca, ganhando um grau a cada 4 meses
+  insert into graduacoes (membro_id, modalidade_id, faixa, grau, data, registrado_por, observacao)
+  select mt.membro_id, tu.modalidade_id, mo.graduacoes[1], j.n, mt.desde + j.n * 120, tu.professor_id,
+         case when j.n = 0 then 'Primeira faixa' else 'Grau novo' end
+    from matriculas mt
+    join turmas tu on tu.id = mt.turma_id and tu.academia_id = ac
+    join modalidades mo on mo.id = tu.modalidade_id
+    cross join lateral generate_series(0, least(4, (hoje - mt.desde) / 120)) j(n)
+   where mt.membro_id = any(criancas || social);
 
   -- =================================================================
   -- PESO E ALTURA (são da pessoa: só na primeira academia)
-  if p_primeira then
-  -- (6 meses de histórico para os gráficos)
+  -- De 14 em 14 dias desde a entrada. Cada um tem um jeito:
+  --   0 = estável · 1 = foi ganhando peso · 2 = foi emagrecendo
+  --   3 = corta peso nas 3 semanas antes de cada campeonato e depois volta
+  --   4 = sanfona: sobe, desce e sobe de novo
   -- =================================================================
-  for i in 1..16 loop
-    select perfil_id into pf from membros where id = alunos[i];
-    for k in 0..5 loop
-      insert into medidas (perfil_id, data, peso_kg, altura_cm, registrado_por)
-      values (pf, hoje - (k * 30),
-              (case when i % 4 = 0 then 55 else 68 end) + (i * 2.3) - (k * 0.6) + (i % 3),
-              (case when i % 4 = 0 then 162 else 172 end) + (i % 9),
-              pf);
-    end loop;
-  end loop;
-  insert into medidas (perfil_id, data, peso_kg, altura_cm)
-  select perfil_id, hoje - 10, 25 + (row_number() over ()) * 4, 120 + (row_number() over ()) * 6
-    from membros where id = any(criancas);
+  if p_primeira then
+  insert into medidas (perfil_id, data, peso_kg, altura_cm, registrado_por)
+  select mb.perfil_id, dm.dia,
+         round((b.base
+           + case b.padrao
+               when 0 then 0.6 * sin(s.n / 2.0)
+               when 1 then 6.0 * s.n / greatest(b.tot, 1)
+               when 2 then -8.0 * s.n / greatest(b.tot, 1)
+               when 3 then case when exists (select 1 from unnest(array[date '2025-09-20', date '2026-03-14', hoje - 45, hoje + 21]) cp(dc)
+                                              where dm.dia between cp.dc - 24 and cp.dc) then -4.0
+                                when exists (select 1 from unnest(array[date '2025-09-20', date '2026-03-14', hoje - 45]) cp(dc)
+                                              where dm.dia between cp.dc + 1 and cp.dc + 35) then 1.5
+                                else 0 end
+               else 4.0 * sin(s.n / 2.6) end
+           + ((abs(hashtext(mb.perfil_id::text || s.n::text)) % 7) - 3) / 10.0)::numeric, 1),
+         b.alt, mb.perfil_id
+    from (select alunos[g.x] as membro, g.x % 5 as padrao,
+                 (case when g.x % 4 = 0 then 56 else 66 end) + g.x * 2.3 + g.x % 3 as base,
+                 (case when g.x % 4 = 0 then 162 else 172 end) + g.x % 9 as alt,
+                 (hoje - greatest(v_inicio, (select entrou_em from membros where id = alunos[g.x]))) / 14 as tot
+            from generate_series(1, 24) g(x) where g.x not in (19, 20)) b
+    join membros mb on mb.id = b.membro
+    cross join lateral generate_series(0, b.tot) s(n)
+    cross join lateral (select greatest(v_inicio, mb.entrou_em) + s.n * 14 as dia) dm;
 
+  -- Crianças crescendo (peso e altura sobem devagar)
+  insert into medidas (perfil_id, data, peso_kg, altura_cm, registrado_por)
+  select mb.perfil_id, greatest(v_inicio, mb.entrou_em) + s.n * 28,
+         round((22 + (abs(hashtext(mb.id::text)) % 14) + s.n * 0.3)::numeric, 1),
+         round((115 + (abs(hashtext(mb.id::text)) % 25) + s.n * 0.5)::numeric, 1), mb.perfil_id
+    from membros mb
+    cross join lateral generate_series(0, (hoje - greatest(v_inicio, mb.entrou_em)) / 28) s(n)
+   where mb.id = any(criancas || social || array[alunos[19], alunos[20]]);
   end if;
 
   -- =================================================================
@@ -8994,6 +9552,20 @@ begin
   insert into cronograma_evento (evento_id, tipo, titulo, inicio, local)
   values (ev_teste, 'pesagem', 'Pesagem', now() + interval '45 minutes', 'Recepção');
 
+  -- Dois campeonatos mais antigos, com resultados (judô e jiu-jitsu)
+  insert into eventos (academia_id, modalidade_id, tipo, titulo, inicio, local, publico)
+  values (ac, mo_judo, 'campeonato', 'Open de Três Rios (exemplo)', date '2025-09-20' + time '08:00', 'Ginásio Municipal', true)
+  returning id into ev_prova;
+  insert into inscricoes_evento (evento_id, membro_id, classe, categoria_peso, peso_pesagem, pesagem_ok, resultado)
+  select ev_prova, alunos[g.x], 'Sênior', '-81 kg', 79.8, true, (array['ouro','prata','bronze','participou'])[1 + (g.x % 4)]
+    from generate_series(7, 12) g(x);
+  insert into eventos (academia_id, modalidade_id, tipo, titulo, inicio, local, publico)
+  values (ac, mo_jj, 'campeonato', 'Copa Juiz de Fora de Jiu-jitsu (exemplo)', date '2026-03-14' + time '09:00', 'Juiz de Fora - MG', true)
+  returning id into ev_prova;
+  insert into inscricoes_evento (evento_id, membro_id, classe, categoria_peso, peso_pesagem, pesagem_ok, resultado)
+  select ev_prova, alunos[g.x], 'Adulto', 'Médio', 81.5, true, (array['participou','ouro','bronze','prata'])[1 + (g.x % 4)]
+    from generate_series(1, 6) g(x);
+
   -- Um campeonato passado, com resultados (histórico de medalhas)
   insert into eventos (academia_id, modalidade_id, tipo, titulo, inicio, local, publico)
   values (ac, mo_judo, 'campeonato', 'Copa Regional (exemplo, já aconteceu)',
@@ -9022,54 +9594,85 @@ begin
     from generate_series(7, 12) g(x);
 
   -- =================================================================
-  -- MENSALIDADES
+  -- MENSALIDADES (desde jul/2025)
+  -- Jiu-jitsu e muay thai: a academia cobra. Judô e taekwondo: cada professor
+  -- cobra com o Pix dele e repassa 40% para a academia até o dia 10.
   -- =================================================================
-  insert into planos (academia_id, nome, valor, descricao) values
-    (ac, '2x por semana', 120, 'Uma modalidade, duas aulas por semana') returning id into plano_2x;
-  insert into planos (academia_id, nome, valor, descricao) values
-    (ac, 'Livre', 180, 'Todas as modalidades, quantas aulas quiser') returning id into plano_livre;
-  insert into planos (academia_id, nome, valor, descricao) values
-    (ac, 'Kids', 100, 'Turmas infantis') returning id into plano_kids;
+  update academias set mensalidade_por_professor = true, repasse_pct = 40, repasse_dia = 10 where id = ac;
+  update modalidades set cobrador_id = pr_judo, pix_chave = 'judo.piloto@example.com', pix_nome = 'PROFESSOR JUDO' where id = mo_judo;
+  update modalidades set cobrador_id = pr_tkd where id = mo_tkd;
+  update membros set pix_chave = 'tkd.pix@example.com', pix_nome = 'PROFESSOR TAEKWONDO' where id = pr_tkd;
 
-  insert into assinaturas (membro_id, plano_id, valor, dia_vencimento)
-  select x, case when n % 3 = 0 then plano_livre else plano_2x end,
-         case when n % 3 = 0 then 180 when n = 5 then 100 else 120 end,  -- Aluno 05 com desconto
-         (array[5,10,15,20])[1 + n % 4]
-    from unnest(alunos) with ordinality u(x, n);
-  insert into assinaturas (membro_id, plano_id, valor, dia_vencimento)
-  select x, plano_kids, 100, 10 from unnest(criancas) x;
+  insert into planos (academia_id, nome, valor, descricao) values
+    (ac, '2x por semana', 120, 'Jiu-jitsu ou muay thai, duas aulas por semana') returning id into plano_2x;
+  insert into planos (academia_id, nome, valor, descricao) values
+    (ac, 'Livre', 180, 'Jiu-jitsu e muay thai, quantas aulas quiser') returning id into plano_livre;
+  insert into planos (academia_id, nome, valor, descricao) values
+    (ac, 'Kids', 100, 'Jiu-jitsu kids') returning id into plano_kids;
+  insert into planos (academia_id, nome, valor, descricao, modalidade_id, professor_id) values
+    (ac, 'Judô 2x por semana', 110, 'Cobrado pelo professor de judô', mo_judo, pr_judo) returning id into plano_judo;
+  insert into planos (academia_id, nome, valor, descricao, modalidade_id, professor_id) values
+    (ac, 'Judô Kids', 90, 'Cobrado pelo professor de judô', mo_judo, pr_judo) returning id into plano_judok;
+  insert into planos (academia_id, nome, valor, descricao, modalidade_id, professor_id) values
+    (ac, 'Taekwondo', 100, 'Cobrado pelo professor de taekwondo', mo_tkd, pr_tkd) returning id into plano_tkd;
 
-  -- Últimos 3 meses + mês atual
-  for k in 0..3 loop
-    insert into cobrancas (academia_id, membro_id, competencia, vencimento, valor,
-                           status, pago_em, valor_pago, forma, registrado_por)
-    select ac, s.membro_id,
-           (date_trunc('month', hoje) - make_interval(months => k))::date,
-           (date_trunc('month', hoje) - make_interval(months => k))::date + (s.dia_vencimento - 1),
-           s.valor,
-           case
-             when k = 0 and abs(hashtext(s.membro_id::text)) % 2 = 0 then 'aberta'
-             when k = 1 and s.membro_id in (alunos[4], alunos[7]) then 'aberta'   -- atrasados
-             else 'paga' end,
-           case
-             when k = 0 and abs(hashtext(s.membro_id::text)) % 2 = 0 then null
-             when k = 1 and s.membro_id in (alunos[4], alunos[7]) then null
-             else (date_trunc('month', hoje) - make_interval(months => k))::date
-                  + (s.dia_vencimento - 1) - (abs(hashtext(s.membro_id::text)) % 4) end,
-           case
-             when k = 0 and abs(hashtext(s.membro_id::text)) % 2 = 0 then null
-             when k = 1 and s.membro_id in (alunos[4], alunos[7]) then null
-             else s.valor end,
-           case
-             when k = 0 and abs(hashtext(s.membro_id::text)) % 2 = 0 then null
-             when k = 1 and s.membro_id in (alunos[4], alunos[7]) then null
-             else formas[1 + abs(hashtext(s.membro_id::text || k::text)) % 4] end,
-           adm
-      from assinaturas s
-     where s.membro_id = any(alunos || criancas);
-  end loop;
-  -- Pagamentos no futuro não fazem sentido: ajusta para hoje
-  update cobrancas set pago_em = hoje where pago_em > hoje;
+  -- Academia: quem faz jiu-jitsu ou muay thai (um plano só, mesmo fazendo os dois)
+  insert into assinaturas (membro_id, plano_id, valor, dia_vencimento)
+  select u.x, case when u.n % 3 = 0 then plano_livre else plano_2x end,
+         case when u.n % 3 = 0 then 180 when u.n = 5 then 100 else 120 end,  -- Aluno 05 com desconto
+         (array[5,10,15,20])[1 + u.n % 4]
+    from unnest(alunos) with ordinality u(x, n)
+   where exists (select 1 from matriculas mt where mt.membro_id = u.x and mt.turma_id in (t_jj, t_mt));
+  -- Judô e taekwondo: cobrados pelos professores
+  insert into assinaturas (membro_id, plano_id, valor, dia_vencimento, recebedor_id)
+  select mt.membro_id, case when mt.turma_id = t_judo then plano_judo when mt.turma_id = t_judok then plano_judok else plano_tkd end,
+         case when mt.turma_id = t_judo then 110 when mt.turma_id = t_judok then 90 else 100 end, 10,
+         case when mt.turma_id = t_tkd then pr_tkd else pr_judo end
+    from matriculas mt
+   where mt.turma_id in (t_judo, t_judok, t_tkd) and mt.status = 'ativa';
+  insert into assinaturas (membro_id, plano_id, valor, dia_vencimento)
+  select mt.membro_id, plano_kids, 100, 10 from matriculas mt where mt.turma_id = t_jjk;
+  -- (a turma de projeto social não paga)
+
+  -- Uma mensalidade por mês desde a entrada do aluno: quase todas pagas,
+  -- algumas isentas, umas atrasadas e metade do mês atual em aberto
+  insert into cobrancas (academia_id, membro_id, competencia, vencimento, valor, status, pago_em, valor_pago, forma,
+                         registrado_por, recebedor_id, descricao, modalidade_id)
+  select ac, s.membro_id, cm.mes, cm.mes + (s.dia_vencimento - 1), s.valor,
+         y.st, case when y.st = 'paga' then least(hoje, y.pago) end, case when y.st = 'paga' then s.valor end,
+         case when y.st = 'paga' then y.fp end,
+         coalesce(s.recebedor_id, adm), s.recebedor_id, pl.nome, pl.modalidade_id
+    from assinaturas s
+    join planos pl on pl.id = s.plano_id
+    join membros mb on mb.id = s.membro_id and mb.academia_id = ac
+    cross join lateral (select g::date as mes from generate_series(greatest(v_inicio, date_trunc('month', mb.entrou_em)::date),
+                                                                   date_trunc('month', hoje)::date, interval '1 month') g) cm
+    cross join lateral (select abs(hashtext(s.membro_id::text || cm.mes::text || coalesce(s.recebedor_id::text, ''))) as hz) z
+    cross join lateral (select case
+               when cm.mes = date_trunc('month', hoje)::date and z.hz % 2 = 0 then 'aberta'
+               when cm.mes >= (date_trunc('month', hoje) - interval '1 month')::date and s.membro_id in (alunos[4], alunos[7]) then 'aberta'
+               when cm.mes = (date_trunc('month', hoje) - interval '2 month')::date and s.membro_id = alunos[4] then 'aberta'
+               when z.hz % 41 = 0 then 'isenta'
+               else 'paga' end as st,
+             cm.mes + (s.dia_vencimento - 1) + (z.hz % 9)::int - 5 as pago,
+             formas[1 + z.hz % 4] as fp) y
+   where mb.ativo or cm.mes <= coalesce(mb.saiu_em, hoje);
+
+  -- Repasses dos professores (judô e taekwondo): todos os meses fechados,
+  -- conferidos pela academia; o de taekwondo do mês passado ainda não foi feito
+  insert into repasses (academia_id, professor_id, competencia, recebido, valor, pago_em, forma, confirmado_em)
+  select ac, rr.rec, rr.comp, rr.total, round(rr.total * 0.40, 2), (rr.comp + interval '1 month')::date + 6, 'pix',
+         case when rr.comp < (date_trunc('month', hoje) - interval '1 month')::date
+              then ((rr.comp + interval '1 month')::date + 8)::timestamptz end
+    from (select recebedor_id as rec, competencia as comp, sum(valor_pago) as total
+            from cobrancas
+           where academia_id = ac and recebedor_id is not null and status = 'paga'
+             and competencia < date_trunc('month', hoje)::date
+           group by 1, 2) rr
+   where not (rr.rec = pr_tkd and rr.comp = (date_trunc('month', hoje) - interval '1 month')::date);
+  -- só o aviso do último repasse fica nas notificações
+  delete from notificacoes where academia_id = ac and titulo = '💸 Repasse registrado'
+     and texto not like '%' || to_char(date_trunc('month', hoje) - interval '1 month', 'MM/YYYY') || '%';
 
   -- =================================================================
   -- AVISOS
@@ -9273,7 +9876,10 @@ begin
   -- O plano Básico não tem mensalidades: tira esses dados do Piloto Básico
   delete from cobrancas   where academia_id in (select id from academias where slug = 'piloto-base');
   delete from assinaturas where membro_id in (select m.id from membros m join academias a on a.id = m.academia_id where a.slug = 'piloto-base');
+  delete from repasses    where academia_id in (select id from academias where slug = 'piloto-base');
   delete from planos      where academia_id in (select id from academias where slug = 'piloto-base');
+  update academias set mensalidade_por_professor = false where slug = 'piloto-base';
+  update modalidades set cobrador_id = null where academia_id in (select id from academias where slug = 'piloto-base');
   delete from pendencias  where academia_id in (select id from academias where slug = 'piloto-base') and tipo = 'pagamento';
   -- logo provisória de cada piloto e a marca de "demonstração" (separa das academias reais)
   update academias set logo_url = '/marca/' || slug || '.svg' where slug in ('piloto-base', 'piloto-intermediario', 'piloto-completo');
@@ -9360,4 +9966,4 @@ select u.email,
  order by u.email;
 
 -- instalação do zero já vem com todas as atualizações
-insert into versoes_banco (versao) select generate_series(1, 31) on conflict do nothing;
+insert into versoes_banco (versao) select generate_series(1, 32) on conflict do nothing;

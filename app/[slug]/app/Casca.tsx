@@ -83,6 +83,7 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
         { href: `${base}/campeonatos`, rotulo: "Campeonatos", icone: "🥇", m: "campeonatos", g: "Competição" },
         { href: `${base}/feed`, rotulo: "Feed", icone: "📸", m: "feed", g: "Academia" },
         { href: `${base}/mensalidades`, rotulo: "Mensalidades", icone: "💳", m: "mensalidades", g: "Dinheiro" },
+        ...(ctx.academia.mensalidade_por_professor ? [{ href: `${base}/mensalidades?aba=repasses`, rotulo: "Repasses", icone: "💸", m: "mensalidades", g: "Dinheiro" }] : []),
         { href: `${base}/pendencias`, rotulo: "Pendências", icone: "📌", g: "Alunos" },
         { href: `${base}/avisos`, rotulo: "Avisos", icone: "📣", g: "Alunos" },
         { href: `${base}/relatorio`, rotulo: "Relatório do mês", icone: "📊", g: "Dinheiro" },
@@ -120,7 +121,7 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
    .filter((i: any) => !i.href.endsWith("/feed") || liberado(plano, "feed") || liberado(plano, "galeria"))
    .filter((i: any) => !i.href.endsWith("/relatorio") || (ctx.admin && liberado(plano, "relatorio")))
    .filter((i: any) => !i.href.endsWith("/config") || ctx.admin)
-   .filter((i: any) => !(ctx.equipe && !ctx.admin && i.href.endsWith("/mensalidades") && !ctx.academia.professor_ve_mensalidades && !ctx.academia.mensalidade_por_professor))
+   .filter((i: any) => !(ctx.equipe && !ctx.admin && (i.href.endsWith("/mensalidades") || i.href.endsWith("aba=repasses")) && !ctx.academia.professor_ve_mensalidades && !ctx.academia.mensalidade_por_professor))
    .map((i: any) => (ctx.equipe && !ctx.admin && i.href.endsWith("/gestao") ? { ...i, rotulo: "Minhas turmas" } : i))
    .map((i: any) => (i.href.endsWith("/feed") && ctx.academia.modulos?.feed === false ? { ...i, rotulo: "Galeria", icone: "📁" } : i));
 

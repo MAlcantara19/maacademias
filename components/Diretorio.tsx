@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Faixa } from "./Faixa";
+import { FaixaTopo } from "./FaixaTopo";
 
 function distanciaKm(a: [number, number], b: [number, number]) {
   const R = 6371, r = (x: number) => (x * Math.PI) / 180;
@@ -97,7 +97,7 @@ export function Diretorio({ academias: todas, mostrarPilotos = true }: { academi
           const cor = a.cores?.primaria || "#7c3aed";
           return (
             <Link key={a.id} href={`/${a.slug}`} className="group block overflow-hidden rounded-2xl border border-linha bg-painel transition hover:border-[--c]" style={{ ["--c" as any]: cor }}>
-              <Faixa cor={cor} graus={0} altura={8} className="rounded-none" />
+              <FaixaTopo academia={a} cor={cor} altura={8} className="rounded-none" />
               <div className="flex gap-4 p-5">
                 {a.logo_url ? (
                   // eslint-disable-next-line @next/next/no-img-element

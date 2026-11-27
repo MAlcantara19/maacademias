@@ -310,6 +310,19 @@ O `piloto-academias.sql` pode ser rodado de novo a qualquer momento: ele recria 
 10. **Dependabot:** o arquivo `.github/dependabot.yml` já está no projeto. No GitHub, ative em Settings → Code security: “Dependabot alerts” e “Dependabot security updates”.
 
 
+## Atualização 35 (Pix por modalidade, repasses do ano, página da academia e pilotos com histórico)
+
+1. Rode `supabase/ATUALIZAR-32.sql` (precisa da 31) e depois o `supabase/piloto-academias.sql` inteiro (ele apaga e recria os pilotos).
+2. **Mensalidades em abas** (`?aba=pix` e `?aba=repasses`):
+   - **Pix e planos:** para cada modalidade, quem cobra (`modalidades.cobrador_id`, vazio = a academia) e o Pix dela (`pix_chave`, `pix_nome`).
+     O Pix que o aluno vê segue a ordem: da modalidade → de quem cobra → da academia (`pix_das_cobrancas`). O professor salva o Pix das modalidades dele (`salvar_pix_modalidade`).
+     Planos têm modalidade (`planos.modalidade_id`); trocar quem cobra a modalidade leva junto os planos e os planos dos alunos (gatilho `seguir_cobrador`).
+   - **Repasses:** o ano inteiro, mês a mês (não precisa gerar nada): recebido, 40% (ou o que a academia definir), prazo (`academias.repasse_dia`, padrão dia 10 do mês seguinte), registro com comprovante, "Avisar no WhatsApp" para o professor e "Conferido ✓" / "Cobrar no WhatsApp" para o admin. Também está no menu (💸 Repasses).
+3. **Mensalidade por modalidade:** `cobrancas.modalidade_id`; o aluno pode ter uma mensalidade por modalidade no mesmo mês.
+4. **Página da academia:** botões de aula experimental, WhatsApp, "Como chegar" e Instagram no topo, endereço, "Sobre nós" antes, modalidades em cartões (públicos, aulas por semana e professores), horários (ou um convite para perguntar no WhatsApp enquanto não há grade) e rodapé.
+5. **Faixa do topo** (`tema.faixa_topo` em Personalizar academia): faixa preta (padrão), cor da academia, linha fina ou sem faixa. A faixa com graus continua só onde é a faixa do aluno.
+6. **Pilotos:** histórico desde jul/2025 (chamadas com férias e feriados, faixas, peso de 14 em 14 dias com padrões diferentes, campeonatos passados), fotos da equipe e de quase todos os alunos, dona só admin, turma "Judô Social" e judô/taekwondo cobrados pelos professores com repasses.
+
 ## Atualização 34 (mensalidade por professor, repasse e aviso de pagamento)
 
 1. Rode `supabase/ATUALIZAR-31.sql` (precisa da 30 antes; usa Postgres 15+, que o Supabase já tem).

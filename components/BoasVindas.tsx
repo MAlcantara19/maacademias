@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseNavegador } from "@/lib/supabase/client";
-import { Faixa } from "./Faixa";
+import { FaixaTopo } from "./FaixaTopo";
 
 // Primeiro acesso: boas-vindas e troca da senha provisória
 export function BoasVindas({ perfil, academia, equipe }: { perfil: any; academia: any; equipe: boolean }) {
@@ -43,7 +43,7 @@ export function BoasVindas({ perfil, academia, equipe }: { perfil: any; academia
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-4 sm:items-center" role="dialog" aria-modal>
       <div className="w-full max-w-md overflow-hidden rounded-3xl bg-painel shadow-2xl">
-        <Faixa graus={3} altura={12} className="rounded-none" />
+        <FaixaTopo academia={academia} altura={12} className="rounded-none" />
         <div className="space-y-4 p-6">
           <h2 className="text-4xl font-extrabold">Bem-vindo, {nome}! 🥋</h2>
           <p className="text-suave">Este é o app da <b className="text-texto">{academia.nome}</b>. Por aqui você:</p>

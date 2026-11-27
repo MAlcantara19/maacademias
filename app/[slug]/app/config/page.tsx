@@ -8,6 +8,7 @@ import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { Backup } from "@/components/Backup";
 import { Faixa } from "@/components/Faixa";
+import { ESTILOS_FAIXA_TOPO, FaixaTopo, estiloFaixaTopo } from "@/components/FaixaTopo";
 import { EFEITOS } from "@/components/EfeitosTela";
 import { liberado, planoMinimoNome, rotuloPlano } from "@/lib/planos";
 
@@ -92,6 +93,7 @@ export default function Config() {
       reengajar_dias: Number(a.reengajar_dias), lembrete_peso_semanal: !!a.lembrete_peso_semanal,
       professor_ve_mensalidades: !!a.professor_ve_mensalidades, professor_mexe_mensalidades: !!a.professor_ve_mensalidades && !!a.professor_mexe_mensalidades,
       mensalidade_por_professor: !!a.mensalidade_por_professor, repasse_pct: Math.min(100, Math.max(0, Number(a.repasse_pct || 0))),
+      repasse_dia: Math.min(28, Math.max(1, Number(a.repasse_dia || 10))),
       estilo_grau: a.estilo_grau || "barra",
       tema: a.tema || {}, modos_chamada: a.modos_chamada || ["manual"], tipo: a.tipo || "academia", tecnicas_progressivas: !!a.tecnicas_progressivas, meta_estudo_semanal: Number(a.meta_estudo_semanal || 3),
       contrato_texto: a.contrato_texto || null, recompensa_indicacao: a.recompensa_indicacao || null,
@@ -260,6 +262,19 @@ export default function Config() {
             ))}
           </div>
 
+          <h3 className="pt-2 text-xl font-bold">Faixa no topo da página</h3>
+          <p className="text-xs text-suave">Enfeite da página da academia e do diretório. Não é a faixa de nenhum aluno.</p>
+          <div className="flex flex-wrap gap-3">
+            {ESTILOS_FAIXA_TOPO.map((x) => (
+              <button key={x.id} type="button" onClick={() => muda("tema", { ...(a.tema || {}), faixa_topo: x.id })}
+                className="w-36 space-y-2 rounded-xl border p-2 text-left text-sm"
+                style={estiloFaixaTopo(a) === x.id ? { borderColor: "var(--cor)", boxShadow: "0 0 0 2px var(--cor)" } : { borderColor: "var(--color-linha)" }}>
+                <div className="flex h-4 items-center">{x.id === "nenhuma" ? <span className="text-xs text-suave">—</span> : <FaixaTopo estilo={x.id} cor={a.cores?.primaria} altura={12} />}</div>
+                <span>{x.nome}</span>
+              </button>
+            ))}
+          </div>
+
           <h3 className="pt-2 text-xl font-bold">Efeitos de tela</h3>
           <div className="flex flex-wrap gap-2">
             {EFEITOS.map((x) => (
@@ -347,10 +362,11 @@ export default function Config() {
                 <span>Cada professor <b>recebe</b> as mensalidades das turmas dele (com o Pix dele) e repassa uma parte para a academia</span></label>
               {a.mensalidade_por_professor && (
                 <label className="flex flex-wrap items-center gap-2 pl-6">Repasse para a academia:
-                  <input className="campo w-20 py-1" type="number" min={0} max={100} step="0.5" value={a.repasse_pct ?? 0} onChange={(e) => muda("repasse_pct", e.target.value)} />% do que o professor receber
+                  <input className="campo w-20 py-1" type="number" min={0} max={100} step="0.5" value={a.repasse_pct ?? 0} onChange={(e) => muda("repasse_pct", e.target.value)} />% do que o professor receber, até o dia
+                  <input className="campo w-16 py-1" type="number" min={1} max={28} value={a.repasse_dia ?? 10} onChange={(e) => muda("repasse_dia", e.target.value)} />do mês seguinte
                 </label>
               )}
-              {a.mensalidade_por_professor && <p className="pl-6 text-xs text-suave">Cada professor cria os planos dele em Mensalidades, cadastra o Pix dele e registra o repasse do mês. Os admins veem tudo.</p>}
+              {a.mensalidade_por_professor && <p className="pl-6 text-xs text-suave">Em Mensalidades → Pix e planos você escolhe quem cobra cada modalidade e o Pix de cada uma. O professor registra o repasse de cada mês em Mensalidades → Repasses. Os admins veem tudo.</p>}
             </div>
           )}
           <p className="text-xs text-suave">Fotos do feed ficam {a.feed_retencao_dias || 30} dias e depois são apagadas para liberar espaço.</p>

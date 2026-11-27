@@ -1,6 +1,7 @@
 "use client";
 import { comprimir } from "@/lib/imagem";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -9,9 +10,10 @@ import { gerarPix } from "@/lib/pix";
 import { QR } from "@/components/QR";
 import { Despesas } from "./Despesas";
 import { Repasses } from "./Repasses";
+import { PixEPlanos } from "./PixEPlanos";
 
 const FORMAS: Record<string, string> = { pix: "Pix", cartao: "Cartão", dinheiro: "Dinheiro", outro: "Outro" };
-type Pix = { chave: string; nome: string } | null;
+type Pix = { chave: string; nome: string; cidade: string } | null;
 
 export default function Mensalidades() {
   const ctx = useCtx();
@@ -23,24 +25,25 @@ export default function Mensalidades() {
   const podeMexer = (c: any) => ctx.admin || liberadoGeral || (!!c.recebedor_id && c.recebedor_id === eu);
   const cuidoDeMensalidades = ctx.admin || (porProf && ctx.equipe);
   const sb = supabaseNavegador();
+  const router = useRouter();
+  const params = useSearchParams();
+  const aba = params.get("aba") || "mes";
   const base = `/${a.slug}/app`;
   const hoje = hojeISO();
   const [mes, setMes] = useState(hoje.slice(0, 7));
   const [cobrancas, setCobrancas] = useState<any[]>([]);
   const [atrasadas, setAtrasadas] = useState<any[]>([]);
   const [planos, setPlanos] = useState<any[]>([]);
-  const [semPlano, setSemPlano] = useState<{ m: any; recebedor: string | null }[]>([]);
+  const [mods, setMods] = useState<any[]>([]);
+  const [semPlano, setSemPlano] = useState<{ m: any; recebedor: string | null; modalidade: string | null }[]>([]);
   const [equipe, setEquipe] = useState<any[]>([]);
   const [baixa, setBaixa] = useState<any>(null);
   const [reciboZap, setReciboZap] = useState<any>(null);
-  const [novoPlano, setNovoPlano] = useState<any>(null);
   const [filtro, setFiltro] = useState("todas");
   const [quem, setQuem] = useState<string>(ctx.admin || !porProf ? "todos" : "meus");
   const [msg, setMsg] = useState("");
   const [pagar, setPagar] = useState<any>(null);        // aluno: painel do Pix / "já paguei"
-  const [pixDe, setPixDe] = useState<Record<string, Pix>>({});
-  const [meuPix, setMeuPix] = useState<{ chave: string; nome: string } | null>(null);
-  const [editPix, setEditPix] = useState(false);
+  const [pixDe, setPixDe] = useState<Record<string, Pix>>({}); // por mensalidade
 
   // Junta nome e telefone do aluno (as visões de cobrança não trazem isso)
   async function comNomes(linhas: any[]) {
@@ -51,49 +54,63 @@ export default function Mensalidades() {
     return linhas.map((c) => ({ ...c, membros: m.get(c.membro_id) }));
   }
 
-  // Pix de cada professor que recebe (para o lembrete e para o aluno pagar)
+  // Pix de cada mensalidade (o da modalidade, o de quem recebe ou o da academia)
   async function carregarPix(linhas: any[]) {
-    const ids = Array.from(new Set(linhas.map((c) => c.recebedor_id).filter(Boolean))) as string[];
-    const falta = ids.filter((id) => !(id in pixDe));
-    if (!falta.length) return;
-    const res = await Promise.all(falta.map((id) => sb.rpc("pix_recebedor", { p_membro: id })));
-    setPixDe((x) => { const n = { ...x }; falta.forEach((id, i) => { n[id] = (res[i].data as Pix) || null; }); return n; });
+    const ids = Array.from(new Set(linhas.filter((c) => c.status !== "paga").map((c) => c.id)));
+    if (!ids.length) return;
+    const { data } = await sb.rpc("pix_das_cobrancas", { p_ids: ids });
+    setPixDe((x) => {
+      const n = { ...x };
+      (data || []).forEach((p: any) => { n[p.id] = p.chave ? { chave: p.chave, nome: p.nome, cidade: p.cidade } : null; });
+      return n;
+    });
   }
 
   async function carregar() {
     if (ctx.equipe) {
-      const [c, p, alunos, ass, mats, eq, atr0] = await Promise.all([
+      const [c, p, alunos, ass, mats, eq, atr0, md] = await Promise.all([
         sb.from("cobrancas_atualizadas").select("*").eq("academia_id", a.id).eq("competencia", mes + "-01").order("vencimento"),
         sb.from("planos").select("*").eq("academia_id", a.id).eq("ativo", true).order("valor"),
         sb.from("membros").select("id, perfis(nome)").eq("academia_id", a.id).eq("papel", "aluno").eq("ativo", true),
-        sb.from("assinaturas").select("membro_id, recebedor_id, membros!membro_id!inner(academia_id)").eq("membros.academia_id", a.id).eq("ativa", true),
-        sb.from("matriculas").select("membro_id, turmas!inner(professor_id, tipo, academia_id, ativa)").eq("status", "ativa").eq("turmas.academia_id", a.id),
-        sb.from("membros").select("id, papel, pix_chave, pix_nome, perfis(nome, apelido)").eq("academia_id", a.id).in("papel", ["admin", "professor"]).eq("ativo", true),
+        sb.from("assinaturas").select("membro_id, recebedor_id, planos(modalidade_id), membros!membro_id!inner(academia_id)").eq("membros.academia_id", a.id).eq("ativa", true),
+        sb.from("matriculas").select("membro_id, turmas!inner(professor_id, tipo, academia_id, ativa, modalidade_id)").eq("status", "ativa").eq("turmas.academia_id", a.id),
+        sb.from("membros").select("id, papel, pix_chave, pix_nome, perfis(nome, apelido, telefone)").eq("academia_id", a.id).in("papel", ["admin", "professor"]).eq("ativo", true),
         // todos os atrasados (de qualquer mês) para a lista de devedores
         sb.from("cobrancas_atualizadas").select("*").eq("academia_id", a.id).eq("status", "aberta").lt("vencimento", hoje).order("vencimento"),
+        sb.from("modalidades").select("id, nome, icone, cor, cobrador_id, pix_chave, pix_nome").eq("academia_id", a.id).eq("ativa", true).order("ordem"),
       ]);
-      const linhas = await comNomes(c.data || []);
-      setCobrancas(linhas); setPlanos(p.data || []); setEquipe(eq.data || []);
+      setCobrancas(await comNomes(c.data || [])); setPlanos(p.data || []); setEquipe(eq.data || []); setMods(md.data || []);
       setAtrasadas(await comNomes(atr0.data || []));
       carregarPix([...(c.data || []), ...(atr0.data || [])]);
-      const minha = (eq.data || []).find((x: any) => x.id === eu);
-      setMeuPix(minha ? { chave: minha.pix_chave || "", nome: minha.pix_nome || "" } : null);
 
-      // Quem precisa de plano: cada turma normal tem quem recebe (o professor, ou a academia)
+      // Quem precisa de plano: cada modalidade das turmas normais tem quem cobra
+      // (quem a academia escolheu para a modalidade; senão o professor da turma; senão a academia)
       const papel = new Map((eq.data || []).map((x: any) => [x.id, x.papel]));
-      const recebedorDa = (t: any) => (porProf && t?.professor_id && papel.get(t.professor_id) === "professor" ? t.professor_id : null);
-      const tem = new Set((ass.data || []).map((x: any) => `${x.membro_id}|${x.recebedor_id || ""}`));
-      const temAlgum = new Set((ass.data || []).map((x: any) => x.membro_id));
+      const cobrador = new Map((md.data || []).map((x: any) => [x.id, x.cobrador_id]));
+      const quemCobra = (t: any): string | null => {
+        if (!porProf || !t) return null;
+        return cobrador.get(t.modalidade_id) || (t.professor_id && papel.get(t.professor_id) === "professor" ? t.professor_id : null);
+      };
+      const assDe = new Map<string, any[]>();
+      (ass.data || []).forEach((x: any) => assDe.set(x.membro_id, [...(assDe.get(x.membro_id) || []), x]));
       const porAluno = new Map<string, any[]>();
       (mats.data || []).forEach((x: any) => { if (x.turmas?.ativa !== false) porAluno.set(x.membro_id, [...(porAluno.get(x.membro_id) || []), x.turmas]); });
-      const falta: { m: any; recebedor: string | null }[] = [];
+      const falta: { m: any; recebedor: string | null; modalidade: string | null }[] = [];
       for (const m of alunos.data || []) {
         const ts = porAluno.get(m.id) || [];
         const normais = ts.filter((t) => t?.tipo !== "social");
         if (ts.length && !normais.length) continue; // só projeto social: não paga
-        if (!porProf) { if (!temAlgum.has(m.id)) falta.push({ m, recebedor: null }); continue; }
-        const quemRecebe = Array.from(new Set((normais.length ? normais : [null]).map(recebedorDa)));
-        for (const r of quemRecebe) if (!tem.has(`${m.id}|${r || ""}`)) falta.push({ m, recebedor: r });
+        const minhas = assDe.get(m.id) || [];
+        if (!porProf) { if (!minhas.length) falta.push({ m, recebedor: null, modalidade: null }); continue; }
+        const vistos = new Set<string>();
+        for (const t of normais.length ? normais : [null]) {
+          const r = quemCobra(t), mod = t?.modalidade_id || null;
+          const chave = `${r || ""}|${mod || ""}`;
+          if (vistos.has(chave)) continue;
+          vistos.add(chave);
+          const coberto = minhas.some((s) => (mod && s.planos?.modalidade_id === mod) || (!s.planos?.modalidade_id && (s.recebedor_id || null) === r));
+          if (!coberto) falta.push({ m, recebedor: r, modalidade: mod });
+        }
       }
       setSemPlano(falta.filter((x) => ctx.admin || (x.recebedor && x.recebedor === eu)));
     } else {
@@ -109,6 +126,7 @@ export default function Mensalidades() {
     const x = equipe.find((e) => e.id === id);
     return x ? x.perfis?.apelido || primeiroNome(x.perfis?.nome) : "";
   };
+  const nomeMod = (id?: string | null) => mods.find((m) => m.id === id)?.nome || "";
   // De quem é a mensalidade: "academia" ou o id do professor
   const doQuem = (c: any) => quem === "todos" || (quem === "meus" ? c.recebedor_id === eu : quem === "academia" ? !c.recebedor_id : c.recebedor_id === quem);
   const grupos = useMemo(() => {
@@ -136,17 +154,18 @@ export default function Mensalidades() {
   // Cria as cobranças do mês a partir dos planos dos alunos (não duplica).
   // O admin gera todas; o professor, só as que ele recebe.
   async function gerarMes() {
-    let q = sb.from("assinaturas").select("*, planos(nome), membros!membro_id!inner(academia_id, ativo)").eq("membros.academia_id", a.id).eq("membros.ativo", true).eq("ativa", true);
+    let q = sb.from("assinaturas").select("*, planos(nome, modalidade_id), membros!membro_id!inner(academia_id, ativo)").eq("membros.academia_id", a.id).eq("membros.ativo", true).eq("ativa", true);
     if (!ctx.admin) q = q.eq("recebedor_id", eu || NENHUM);
     const { data: ass } = await q;
     const [ano, m] = mes.split("-").map(Number);
     const ultimo = new Date(ano, m, 0).getDate();
     const linhas = (ass || []).map((s: any) => ({
-      academia_id: a.id, membro_id: s.membro_id, competencia: mes + "-01", recebedor_id: s.recebedor_id || null, descricao: s.planos?.nome || null,
+      academia_id: a.id, membro_id: s.membro_id, competencia: mes + "-01", recebedor_id: s.recebedor_id || null,
+      descricao: s.planos?.nome || null, modalidade_id: s.planos?.modalidade_id || null,
       vencimento: `${mes}-${String(Math.min(s.dia_vencimento, ultimo)).padStart(2, "0")}`, valor: s.valor,
     }));
-    if (!linhas.length) return setMsg("Nenhum aluno com plano. Defina os planos dos alunos abaixo.");
-    const { error } = await sb.from("cobrancas").upsert(linhas, { onConflict: "membro_id,competencia,recebedor_id", ignoreDuplicates: true });
+    if (!linhas.length) return setMsg("Nenhum aluno com plano. Defina os planos dos alunos (lá embaixo) e crie os planos na aba “Pix e planos”.");
+    const { error } = await sb.from("cobrancas").upsert(linhas, { onConflict: "membro_id,competencia,recebedor_id,modalidade_id", ignoreDuplicates: true });
     setMsg(error ? error.message : `Mensalidades de ${MESES[m - 1]} geradas.`);
     carregar();
   }
@@ -174,13 +193,6 @@ export default function Mensalidades() {
   async function isentar(c: any) {
     await sb.from("cobrancas").update({ status: c.status === "isenta" ? "aberta" : "isenta" }).eq("id", c.id); carregar();
   }
-  async function salvarPlano() {
-    if (!novoPlano?.nome || !novoPlano?.valor) return;
-    const dono = ctx.admin ? (novoPlano.professor_id || null) : eu;
-    const { error } = await sb.from("planos").insert({ academia_id: a.id, nome: novoPlano.nome, valor: Number(novoPlano.valor), descricao: novoPlano.descricao || null, professor_id: dono });
-    setMsg(error ? error.message : "Plano criado.");
-    setNovoPlano(null); carregar();
-  }
   async function definirPlano(membroId: string, planoId: string, dia: number, recebedor: string | null) {
     const p = planos.find((x) => x.id === planoId);
     if (!p) return;
@@ -188,31 +200,16 @@ export default function Mensalidades() {
     if (error) setMsg(error.message);
     carregar();
   }
-  async function salvarMeuPix() {
-    if (!meuPix) return;
-    const { data, error } = await sb.rpc("salvar_meu_pix", { p_academia: a.id, p_chave: meuPix.chave, p_nome: meuPix.nome });
-    setMsg(error ? error.message : data ? "Seu Pix foi salvo. Os alunos que pagam para você já veem." : "Não foi possível salvar.");
-    if (!error && eu) setPixDe((x) => ({ ...x, [eu]: meuPix.chave ? { chave: meuPix.chave, nome: meuPix.nome } : null }));
-    setEditPix(false);
-  }
 
-  // Pix de quem recebe: o professor (se for dele) ou a academia
-  function pixDaCobranca(c: any): { chave: string; nome: string; cidade: string } | null {
-    if (c.recebedor_id) {
-      const p = pixDe[c.recebedor_id];
-      return p?.chave ? { chave: p.chave, nome: p.nome, cidade: a.pix_cidade || a.cidade || "BRASIL" } : null;
-    }
-    return a.pix_chave ? { chave: a.pix_chave, nome: a.pix_nome || a.nome, cidade: a.pix_cidade || a.cidade || "BRASIL" } : null;
-  }
   function codigoPix(c: any, valor: number, ref: string) {
-    const p = pixDaCobranca(c);
+    const p = pixDe[c.id];
     if (!p || !valor) return "";
     return gerarPix({ chave: p.chave, nome: p.nome, cidade: p.cidade, valor, txid: ref.replace(/[^A-Za-z0-9]/g, "").slice(0, 25) || "MENS" });
   }
   // Pix copia e cola para colar na mensagem do WhatsApp (o aluno paga direto do banco)
   function pixTexto(c: any, valor: number, ref: string) {
     const cod = codigoPix(c, valor, ref);
-    return cod ? `\n\n💠 Pix (${dinheiro(valor)}) — copie e cole no app do banco:\n${cod}` : "";
+    return cod ? `\n\n💠 Pix (${dinheiro(valor)}) para ${pixDe[c.id]?.nome} — copie e cole no app do banco:\n${cod}` : "";
   }
 
   // Aluno avisa que pagou: data, forma e o comprovante (opcional)
@@ -232,7 +229,7 @@ export default function Mensalidades() {
     setPagar(null); carregar();
   }
 
-  const titulo = (c: any) => [c.descricao, porProf && c.recebedor_id ? `prof. ${c.recebedor_nome?.split(" ")[0] || nomeEquipe(c.recebedor_id)}` : ""].filter(Boolean).join(" · ");
+  const titulo = (c: any) => [c.descricao || nomeMod(c.modalidade_id), porProf && c.recebedor_id ? `prof. ${c.recebedor_nome?.split(" ")[0] || nomeEquipe(c.recebedor_id)}` : ""].filter(Boolean).join(" · ");
 
   // ---------- Visão do aluno ----------
   if (!ctx.equipe) {
@@ -243,7 +240,7 @@ export default function Mensalidades() {
         {pagar && (() => {
           const valor = Number(pagar.c.total_atualizado || pagar.c.valor);
           const cod = codigoPix(pagar.c, valor, "MENS" + pagar.c.recibo_numero);
-          const p = pixDaCobranca(pagar.c);
+          const p = pixDe[pagar.c.id];
           return (
             <section className="space-y-3 rounded-2xl bg-painel p-5">
               <h2 className="text-center text-2xl font-bold">{dinheiro(valor)} · {MESES[Number(pagar.c.competencia.slice(5, 7)) - 1]}</h2>
@@ -293,7 +290,7 @@ export default function Mensalidades() {
                       <span className={`chip ${s === "atrasada" ? "border-erro text-erro" : ""}`}>{s === "atrasada" ? "Atrasada" : s === "isenta" ? "Isenta" : "Em aberto"}</span>
                       {s !== "isenta" && (c.informado_em || c.comprovante_url
                         ? <span className="text-right text-xs text-suave">💬 Você avisou{c.informado_em ? ` (pago ${dataBR(c.informado_em).slice(0, 5)})` : ""}<br />aguardando confirmar</span>
-                        : <button className="btn text-sm" onClick={() => setPagar({ c })}>{pixDaCobranca(c) ? "Pagar / já paguei" : "Já paguei"}</button>)}
+                        : <button className="btn text-sm" onClick={() => setPagar({ c })}>{pixDe[c.id] ? "Pagar / já paguei" : "Já paguei"}</button>)}
                     </div>
                   )}
               </li>
@@ -308,18 +305,36 @@ export default function Mensalidades() {
   // ---------- Visão da equipe ----------
   const lista = doMes.filter((c) => filtro === "todas" || situacao(c) === filtro);
   const avisaram = doMes.filter((c) => c.status === "aberta" && (c.informado_em || c.comprovante_url));
-  const meusPlanos = planos.filter((p) => (ctx.admin ? true : p.professor_id === eu));
   const nomeGrupo = (id: string) => (!id ? "Academia" : id === eu ? "Minhas" : `Prof. ${nomeEquipe(id)}`);
+  const abas = [["mes", "📅 Mês"], ...(cuidoDeMensalidades ? [["pix", "💠 Pix e planos"]] : []), ...(porProf ? [["repasses", "💸 Repasses"]] : [])];
+  const irAba = (k: string) => router.replace(`${base}/mensalidades${k === "mes" ? "" : `?aba=${k}`}`, { scroll: false });
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-4xl font-extrabold">Mensalidades</h1>
-        <div className="flex gap-2">
-          <input type="month" className="campo w-auto" value={mes} onChange={(e) => setMes(e.target.value)} aria-label="Mês" />
-          {cuidoDeMensalidades && <button className="btn" onClick={gerarMes}>Gerar do mês</button>}
-        </div>
+        {aba === "mes" && (
+          <div className="flex gap-2">
+            <input type="month" className="campo w-auto" value={mes} onChange={(e) => setMes(e.target.value)} aria-label="Mês" />
+            {cuidoDeMensalidades && <button className="btn" onClick={gerarMes}>Gerar do mês</button>}
+          </div>
+        )}
       </div>
+      {abas.length > 1 && (
+        <div className="flex gap-1 overflow-x-auto rounded-2xl bg-painel p-1" role="tablist">
+          {abas.map(([k, v]) => (
+            <button key={k} role="tab" aria-selected={aba === k} onClick={() => irAba(k)}
+              className="flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold"
+              style={aba === k ? { background: "var(--cor)", color: "#fff" } : {}}>{v}</button>
+          ))}
+        </div>
+      )}
       {msg && <p className="rounded-xl bg-painel p-3 text-sm" role="status">{msg} <button className="ml-2 underline" onClick={() => setMsg("")}>ok</button></p>}
+
+      {aba === "pix" && cuidoDeMensalidades && <PixEPlanos mods={mods} planos={planos} equipe={equipe} onMudou={carregar} />}
+      {aba === "repasses" && porProf && <Repasses equipe={equipe} />}
+
+      {aba === "mes" && <>
       {reciboZap && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-painel p-3 text-sm">
           <span>🧾 Mandar o recibo para o aluno?</span>
@@ -339,25 +354,6 @@ export default function Mensalidades() {
             </button>
           ))}
         </div>
-      )}
-
-      {/* Meu Pix (quando cada professor recebe) */}
-      {porProf && meuPix && (!ctx.admin || meuPix.chave || editPix) && (
-        <section className="rounded-2xl bg-painel p-4 text-sm">
-          {editPix || !meuPix.chave ? (
-            <div className="space-y-2">
-              <p className="font-semibold">💠 Seu Pix para receber as mensalidades</p>
-              <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                <input className="campo" placeholder="Chave Pix (CPF, e-mail, celular ou aleatória)" value={meuPix.chave} onChange={(e) => setMeuPix({ ...meuPix, chave: e.target.value })} />
-                <input className="campo" placeholder="Nome que aparece no Pix" value={meuPix.nome} onChange={(e) => setMeuPix({ ...meuPix, nome: e.target.value })} />
-                <button className="btn" onClick={salvarMeuPix}>Salvar</button>
-              </div>
-              <p className="text-xs text-suave">O aluno vê o QR Code com o seu Pix na mensalidade dele. O app não confirma o pagamento sozinho: o aluno avisa e junta o comprovante, e você confirma.</p>
-            </div>
-          ) : (
-            <p className="flex flex-wrap items-center justify-between gap-2">💠 Seu Pix: <b className="break-all">{meuPix.chave}</b> <button className="text-suave underline" onClick={() => setEditPix(true)}>trocar</button></p>
-          )}
-        </section>
       )}
 
       {/* Resumo do mês: quanto entrou, quanto falta e o que vence logo */}
@@ -390,8 +386,6 @@ export default function Mensalidades() {
           </section>
         );
       })()}
-
-      {porProf && <Repasses mes={mes} cobrancas={cobrancas} equipe={equipe} />}
 
       {avisaram.length > 0 && (
         <p className="rounded-xl p-3 text-sm font-semibold" style={{ background: "color-mix(in srgb, var(--color-alerta) 15%, transparent)" }}>
@@ -478,7 +472,7 @@ export default function Mensalidades() {
           <ul className="space-y-2">
             {devedores.map((d) => {
               const nome = d.membro?.perfis?.apelido || d.membro?.perfis?.nome;
-              const unico = new Set(d.meses.map((c: any) => c.recebedor_id || "")).size === 1;
+              const unico = new Set(d.meses.map((c: any) => pixDe[c.id]?.chave || "")).size === 1;
               const z = whatsapp(d.membro?.perfis?.telefone, `Oi, ${primeiroNome(nome)}! Tudo bem? Consta em aberto: ${d.meses.map((c: any) => `${MESES[Number(c.competencia.slice(5, 7)) - 1]}${c.descricao ? ` (${c.descricao})` : ""}, venc. ${dataBR(c.vencimento)}`).join("; ")}. Total atualizado: ${dinheiro(d.total)}.${unico ? pixTexto(d.meses[0], Number(d.total), "DEB" + String(d.membro_id).slice(0, 8)) : ""}\n\nTambém dá para pagar pelo app. Qualquer coisa, me chama! 🥋`);
               return (
                 <li key={d.membro_id} className="flex flex-wrap items-center gap-3 rounded-xl bg-painel2 p-3">
@@ -495,48 +489,20 @@ export default function Mensalidades() {
         </section>
       )}
 
-      {/* Planos (da academia e de cada professor) */}
-      {cuidoDeMensalidades && <section className="rounded-2xl bg-painel p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-2xl font-bold">{ctx.admin ? "Planos" : "Meus planos"}</h2>
-          <button className="btn-sec text-sm" onClick={() => setNovoPlano({})}>Novo plano</button>
-        </div>
-        {novoPlano && (
-          <div className="mb-3 grid gap-2 sm:grid-cols-4">
-            <input className="campo" placeholder="Nome (ex.: Judô 2x por semana)" onChange={(e) => setNovoPlano({ ...novoPlano, nome: e.target.value })} />
-            <input className="campo" type="number" step="0.01" placeholder="Valor" onChange={(e) => setNovoPlano({ ...novoPlano, valor: e.target.value })} />
-            {ctx.admin && porProf ? (
-              <select className="campo" value={novoPlano.professor_id || ""} onChange={(e) => setNovoPlano({ ...novoPlano, professor_id: e.target.value })} aria-label="Quem recebe">
-                <option value="">Quem recebe: a academia</option>
-                {equipe.filter((x) => x.papel === "professor").map((x) => <option key={x.id} value={x.id}>Quem recebe: {x.perfis?.nome}</option>)}
-              </select>
-            ) : <input className="campo" placeholder="Descrição" onChange={(e) => setNovoPlano({ ...novoPlano, descricao: e.target.value })} />}
-            <button className="btn" onClick={salvarPlano}>Salvar</button>
-          </div>
-        )}
-        <ul className="space-y-1">
-          {meusPlanos.map((p) => (
-            <li key={p.id} className="flex justify-between gap-2">
-              <span>{p.nome}{porProf && ctx.admin ? <span className="text-sm text-suave"> · {p.professor_id ? `prof. ${nomeEquipe(p.professor_id)}` : "academia"}</span> : null}</span>
-              <span className="numero">{dinheiro(p.valor)}</span>
-            </li>
-          ))}
-          {!meusPlanos.length && <li className="text-sm text-suave">Nenhum plano ainda. Crie um (ex.: “Judô 2x por semana — R$ 120”).</li>}
-        </ul>
-      </section>}
-
       {cuidoDeMensalidades && semPlano.length > 0 && (
         <section className="rounded-2xl bg-painel p-4">
           <h2 className="mb-1 text-2xl font-bold">Alunos sem plano ({semPlano.length})</h2>
           <p className="mb-3 text-sm text-suave">Defina o plano e o dia do vencimento para entrarem no “Gerar do mês”. Alunos só de turmas de projeto social não aparecem aqui.</p>
           <ul className="space-y-2">
             {semPlano.map((x) => {
-              const opcoes = planos.filter((p) => (p.professor_id || null) === x.recebedor);
-              return <LinhaPlano key={`${x.m.id}-${x.recebedor || ""}`} m={x.m} rotulo={porProf && ctx.admin ? (x.recebedor ? `prof. ${nomeEquipe(x.recebedor)}` : "academia") : ""} planos={opcoes} onSalvar={(pl, dia) => definirPlano(x.m.id, pl, dia, x.recebedor)} />;
+              const opcoes = planos.filter((p) => (x.modalidade && p.modalidade_id === x.modalidade) || (!p.modalidade_id && (p.professor_id || null) === x.recebedor));
+              const rotulo = [x.modalidade ? nomeMod(x.modalidade) : "", porProf && ctx.admin ? (x.recebedor ? `prof. ${nomeEquipe(x.recebedor)}` : "academia") : ""].filter(Boolean).join(" · ");
+              return <LinhaPlano key={`${x.m.id}-${x.recebedor || ""}-${x.modalidade || ""}`} m={x.m} rotulo={rotulo} planos={opcoes} onSalvar={(pl, dia) => definirPlano(x.m.id, pl, dia, x.recebedor)} />;
             })}
           </ul>
         </section>
       )}
+      </>}
     </div>
   );
 }
@@ -553,7 +519,7 @@ function LinhaPlano({ m, rotulo, planos, onSalvar }: { m: any; rotulo: string; p
           <input className="campo w-20" type="number" min={1} max={31} value={dia} onChange={(e) => setDia(Number(e.target.value))} aria-label="Dia do vencimento" />
           <button className="btn-sec text-sm" onClick={() => onSalvar(plano, dia)}>Salvar</button>
         </>
-      ) : <span className="col-span-3 text-right text-xs text-suave">crie um plano {rotulo ? `(${rotulo})` : ""} acima</span>}
+      ) : <span className="col-span-3 text-right text-xs text-suave">crie um plano{rotulo ? ` (${rotulo})` : ""} na aba “Pix e planos”</span>}
     </li>
   );
 }

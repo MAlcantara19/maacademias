@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { buscarAcademia, corDa, modulo } from "@/lib/academia";
 import { DIAS_CURTOS, DIAS, hora, whatsapp, dataHoraBR } from "@/lib/util";
-import { Faixa } from "@/components/Faixa";
+import { FaixaTopo } from "@/components/FaixaTopo";
 import { Avatar } from "@/components/Avatar";
 import { FormExperimental } from "./FormExperimental";
 import { BotaoWhats } from "@/components/BotaoWhats";
@@ -85,6 +85,16 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
   );
   Object.values(grade).forEach((l) => l.sort((a, b) => txt(a.hora_inicio).localeCompare(txt(b.hora_inicio))));
   const diasComAula = [1, 2, 3, 4, 5, 6, 0].filter((d) => grade[d]?.length);
+  const zapAcademia = whatsapp(academia.whatsapp, `Olá! Vi o site da ${academia.nome} e quero saber mais.`);
+  const mapa = academia.maps_url || (academia.latitude != null && academia.longitude != null ? `https://www.google.com/maps/search/?api=1&query=${academia.latitude},${academia.longitude}` : "");
+  // Cada modalidade: públicos, aulas por semana e professores
+  const infoMod = (m: any) => {
+    const ts = (turmas || []).filter((t: any) => t.modalidade_id === m.id);
+    const publicos = Array.from(new Set(ts.map((t: any) => txt(t.publico).trim()).filter(Boolean)));
+    const aulas = ts.reduce((s: number, t: any) => s + (t.horarios || []).length, 0);
+    const profs = Array.from(new Set((professores || []).filter((p: any) => p.modalidade_id === m.id).map((p: any) => txt(p.nome).split(" ")[0])));
+    return { publicos, aulas, profs };
+  };
 
   return (
     <div style={{ ["--cor" as any]: cor }} className="min-h-dvh bg-fundo pb-28 text-texto"
@@ -104,7 +114,7 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
           <div className="mt-10 flex items-end gap-5">
             {academia.logo_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={academia.logo_url} alt="" className="h-20 w-20 rounded-2xl object-cover sm:h-28 sm:w-28" />
+              <img src={academia.logo_url} alt="" className="h-20 w-20 shrink-0 rounded-2xl bg-white/5 object-contain p-1 sm:h-28 sm:w-28" />
             ) : (
               <div className="titulo flex h-20 w-20 items-center justify-center rounded-2xl text-5xl font-extrabold sm:h-28 sm:w-28" style={{ background: cor }}>
                 {academia.nome.slice(0, 1)}
@@ -115,11 +125,22 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
               {academia.slogan && <p className="mt-1 text-lg text-suave">{academia.slogan}</p>}
             </div>
           </div>
-          <Faixa cor={cor} graus={4} altura={14} className="mt-8" />
+          <FaixaTopo academia={academia} cor={cor} className="mt-8" />
+          {(modalidades || []).length > 0 && (
+            <div className="mt-5 flex flex-wrap gap-2">
+              {(modalidades || []).map((m: any) => (
+                <a key={m.id} href="#modalidades" className="chip" style={{ borderColor: m.cor || cor }}>{m.icone} {m.nome}</a>
+              ))}
+            </div>
+          )}
+          {(academia.endereco || academia.cidade) && (
+            <p className="mt-4 text-suave">📍 {[academia.endereco, academia.cidade].filter(Boolean).join(" · ")}</p>
+          )}
           <div className="mt-5 flex flex-wrap gap-2">
-            {(modalidades || []).map((m: any) => (
-              <span key={m.id} className="chip" style={{ borderColor: m.cor || cor }}>{m.icone} {m.nome}</span>
-            ))}
+            {modulo(academia, "aula_experimental") && <a href="#experimental" className="btn">🥋 Agendar aula experimental</a>}
+            {zapAcademia && <a href={zapAcademia} target="_blank" className="btn-sec">💬 WhatsApp</a>}
+            {mapa && <a href={mapa} target="_blank" className="btn-sec">🧭 Como chegar</a>}
+            {academia.instagram && <a href={`https://instagram.com/${academia.instagram.replace("@", "")}`} target="_blank" className="btn-sec">📸 Instagram</a>}
           </div>
         </div>
       </header>
@@ -149,7 +170,39 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
           </div>
         ))}
 
+        {/* Sobre */}
+        {modulo(academia, "sobre") && academia.sobre && (
+          <section>
+            <h2 className="text-4xl font-extrabold">Sobre nós</h2>
+            <p className="mt-4 max-w-2xl whitespace-pre-line text-lg leading-relaxed text-suave">{academia.sobre}</p>
+          </section>
+        )}
+
+        {/* Modalidades */}
+        {(modalidades || []).length > 0 && (
+          <section id="modalidades">
+            <h2 className="text-4xl font-extrabold">Modalidades</h2>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {(modalidades || []).map((m: any) => {
+                const i = infoMod(m);
+                return (
+                  <div key={m.id} className="rounded-2xl bg-painel p-4" style={{ borderTop: `4px solid ${m.cor || cor}` }}>
+                    <p className="text-2xl font-bold">{m.icone} {m.nome}</p>
+                    {m.descricao && <p className="mt-1 text-sm text-suave">{m.descricao}</p>}
+                    <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
+                      {i.publicos.map((p) => <span key={p} className="chip py-0.5">{p}</span>)}
+                      {i.aulas > 0 && <span className="chip py-0.5">{i.aulas} aula{i.aulas > 1 ? "s" : ""} por semana</span>}
+                    </div>
+                    {i.profs.length > 0 && <p className="mt-2 text-sm">Com {i.profs.join(", ")}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Horários */}
+        {diasComAula.length > 0 ? (
         <section id="horarios">
           <h2 className="text-4xl font-extrabold">Horários</h2>
           <div className="-mx-5 mt-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 lg:grid lg:grid-cols-6 lg:overflow-visible">
@@ -169,17 +222,14 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
                 </div>
               </div>
             ))}
-            {diasComAula.length === 0 && <p className="text-suave">Os horários aparecem aqui assim que a academia cadastrar as turmas.</p>}
           </div>
         </section>
-
-        {/* Sobre */}
-        {modulo(academia, "sobre") && academia.sobre && (
-          <section>
-            <h2 className="text-4xl font-extrabold">Sobre nós</h2>
-            <p className="mt-4 max-w-2xl whitespace-pre-line text-lg leading-relaxed text-suave">{academia.sobre}</p>
+        ) : zapAcademia ? (
+          <section id="horarios" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-painel p-5">
+            <div><h2 className="text-2xl font-bold">Horários</h2><p className="text-suave">A grade está sendo montada. Chame a gente para saber o melhor horário para você.</p></div>
+            <a href={zapAcademia} target="_blank" className="btn">Perguntar no WhatsApp</a>
           </section>
-        )}
+        ) : null}
 
         {/* Professores */}
         {(professores || []).length > 0 && (
@@ -260,6 +310,22 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
           </div>
         </section>
       </main>
+
+      <footer className="mx-auto mt-16 max-w-5xl border-t border-linha px-5 pt-6 text-sm text-suave">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {academia.logo_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={academia.logo_url} alt="" className="h-10 w-10 rounded-lg object-contain" />
+            )}
+            <div>
+              <p className="font-semibold text-texto">{academia.nome}</p>
+              {(academia.endereco || academia.cidade) && <p>{[academia.endereco, academia.cidade].filter(Boolean).join(" · ")}</p>}
+            </div>
+          </div>
+          <Link href="/" className="underline">Feito com MA Academias</Link>
+        </div>
+      </footer>
 
       <EfeitosTela tipo={(academia.tema?.efeito_temporada && efeitoDaTemporada()) || academia.tema?.efeito || "nenhum"} logo={academia.logo_url} />
       <BotaoWhats numero={academia.whatsapp} acima={modulo(academia, "aula_experimental")} texto={`Olá! Vi o site da ${academia.nome} e quero saber mais.`} rotulo={`Falar com a ${academia.nome}`} />
