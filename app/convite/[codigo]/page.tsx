@@ -3,7 +3,7 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseNavegador } from "@/lib/supabase/client";
-import { IconeGoogle, entrarComGoogle } from "@/lib/google";
+import { IconeGoogle, entrarComGoogle, googleLigado } from "@/lib/google";
 import { salvarContaAtual, marcarSessao } from "@/lib/contasSalvas";
 
 const PAPEL: Record<string, string> = { admin: "admin", professor: "professor(a)", aluno: "aluno(a)" };
@@ -21,6 +21,8 @@ export default function Convite({ params }: { params: Promise<{ codigo: string }
   const [senha, setSenha] = useState("");
   const [msg, setMsg] = useState("");
   const [indo, setIndo] = useState(false);
+  const [google, setGoogle] = useState<boolean | null>(null);
+  useEffect(() => { googleLigado().then((v) => { setGoogle(v); if (!v) setModo((m) => m || "nova"); }); }, []);
 
   useEffect(() => {
     sb.rpc("ver_convite", { p_codigo: codigo }).then(({ data }) => setC(data || null));
@@ -95,8 +97,10 @@ export default function Convite({ params }: { params: Promise<{ codigo: string }
             </div>
           ) : (
             <div className="space-y-3">
-              <button className="btn-sec w-full gap-3 py-3 text-base" onClick={comGoogle}><IconeGoogle /> Entrar com Google</button>
-              <p className="flex items-center gap-3 text-xs text-suave"><span className="h-px flex-1 bg-linha" />ou<span className="h-px flex-1 bg-linha" /></p>
+              {google !== false && (<>
+                <button className="flex w-full items-center justify-center gap-3 rounded-xl text-base font-semibold shadow-lg" style={{ background: "#ffffff", color: "#1f1f1f", padding: "0.85rem 1rem" }} onClick={comGoogle}><IconeGoogle /> Entrar com Google</button>
+                <p className="flex items-center gap-3 text-xs text-suave"><span className="h-px flex-1 bg-linha" />ou<span className="h-px flex-1 bg-linha" /></p>
+              </>)}
               {!modo ? (
                 <div className="grid grid-cols-2 gap-2">
                   <button className="btn-sec text-sm" onClick={() => setModo("nova")}>Criar com e-mail e senha</button>

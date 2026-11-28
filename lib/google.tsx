@@ -9,6 +9,22 @@ export async function entrarComGoogle(sb: any, depois = ""): Promise<string> {
     : error.message;
 }
 
+// O Google está ligado no Supabase? (lê a configuração pública do login; 1x por aparelho a cada 10 min)
+export async function googleLigado(): Promise<boolean> {
+  try {
+    const c = sessionStorage.getItem("ma_google");
+    if (c) { const [v, t] = c.split("|"); if (Date.now() - Number(t) < 600000) return v === "1"; }
+  } catch { /* */ }
+  try {
+    const { SUPABASE_URL, SUPABASE_CHAVE } = await import("@/lib/supabase/chaves");
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_CHAVE } });
+    const j = await r.json();
+    const v = !!j?.external?.google;
+    try { sessionStorage.setItem("ma_google", `${v ? 1 : 0}|${Date.now()}`); } catch { /* */ }
+    return v;
+  } catch { return true; } // sem conseguir saber: mostra o botão (o erro explica se não estiver ligado)
+}
+
 export function IconeGoogle() {
   return (
     <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden>

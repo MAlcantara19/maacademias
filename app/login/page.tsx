@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { destinoDepoisDoLogin } from "@/lib/destino";
-import { IconeGoogle, entrarComGoogle } from "@/lib/google";
+import { IconeGoogle, entrarComGoogle, googleLigado } from "@/lib/google";
 import { listarContas, marcarSessao, removerConta, salvarContaAtual, trocarParaConta, type ContaSalva } from "@/lib/contasSalvas";
 
 // Traduz os erros do Supabase para algo que dá para resolver
@@ -29,6 +29,11 @@ function FormLogin() {
   const [academias, setAcademias] = useState<any[]>([]);
   const [primeiro, setPrimeiro] = useState(false);
   const [contas, setContas] = useState<ContaSalva[]>([]);
+  // Google é o jeito principal; e-mail/WhatsApp e senha ficam a um toque
+  const [google, setGoogle] = useState<boolean | null>(null);
+  const [verEmail, setVerEmail] = useState(false);
+  useEffect(() => { googleLigado().then(setGoogle); }, []);
+  const mostrarEmail = primeiro || verEmail || google === false || !!params.get("email");
 
   useEffect(() => {
     setContas(listarContas());
@@ -172,13 +177,23 @@ function FormLogin() {
       <h1 className="text-5xl font-extrabold">{primeiro ? "Primeiro acesso" : "Entrar"}</h1>
       {!primeiro && (
         <>
-          <button type="button" disabled={carregando} className="btn-sec w-full gap-3 py-3 text-base"
-            onClick={async () => { setMsg(""); const e = await entrarComGoogle(sb, params.get("next") || ""); if (e) setMsg(e); }}>
-            <IconeGoogle /> Entrar com Google
-          </button>
-          <p className="flex items-center gap-3 text-xs text-suave"><span className="h-px flex-1 bg-linha" />ou com e-mail e senha<span className="h-px flex-1 bg-linha" /></p>
+          {google !== false && (
+            <>
+              <button type="button" disabled={carregando}
+                className="flex w-full items-center justify-center gap-3 rounded-xl text-base font-semibold shadow-lg transition hover:brightness-95 disabled:opacity-60" style={{ background: "#ffffff", color: "#1f1f1f", padding: "0.85rem 1rem" }}
+                onClick={async () => { setMsg(""); setCarregando(true); const e = await entrarComGoogle(sb, params.get("next") || ""); if (e) { setCarregando(false); setMsg(e); } }}>
+                <IconeGoogle /> Entrar com Google
+              </button>
+              <p className="text-center text-xs text-suave">Use a conta Google do e-mail que você passou para a academia, ou o link de convite que ela te mandou.</p>
+            </>
+          )}
+          {google !== false && !mostrarEmail && (
+            <button type="button" className="btn-sec w-full" onClick={() => setVerEmail(true)}>Entrar com e-mail ou WhatsApp e senha</button>
+          )}
+          {google !== false && mostrarEmail && <p className="flex items-center gap-3 text-xs text-suave"><span className="h-px flex-1 bg-linha" />ou com e-mail e senha<span className="h-px flex-1 bg-linha" /></p>}
         </>
       )}
+      <div className={mostrarEmail ? "space-y-4" : "hidden"}>
       <p className="text-suave">{primeiro ? "Use o mesmo e-mail que você passou para a academia e crie sua senha." : "Use o e-mail ou o WhatsApp do seu cadastro na academia."}</p>
       <div>
         <label className="rotulo" htmlFor="email">{primeiro ? "E-mail" : "E-mail ou WhatsApp"}</label>
@@ -232,6 +247,7 @@ function FormLogin() {
           </div>
         </div>
       )}
+      </div>
       {/* A academia entrega o e-mail e uma senha provisória; no 1º acesso o app pede para trocar.
           (O "criar minha senha" antigo só aparece com ?primeiro=1 no endereço.) */}
       {params.get("primeiro") === "1" ? (
