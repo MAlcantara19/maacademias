@@ -2,6 +2,7 @@
 
 // Versões do banco (arquivos supabase/ATUALIZAR-xx.sql). grande = mexe em muita coisa: baixe o backup antes.
 export const VERSOES_BANCO: { versao: number; titulo: string; grande?: boolean }[] = [
+  { versao: 34, titulo: "Teste grátis de 14 dias: a academia se cadastra sozinha e o master aprova" },
   { versao: 33, titulo: "Menu de cada academia e convite por link (entrar com Google)" },
   { versao: 32, titulo: "Pix e quem cobra por modalidade, repasses do ano e mensalidade por modalidade" },
   { versao: 31, titulo: "Mensalidade por professor, repasse, aviso de pagamento e turma de projeto social" },
@@ -40,6 +41,11 @@ export const VERSAO_BANCO_ATUAL = VERSOES_BANCO[0].versao;
 
 // Novidades para mostrar às academias (página /novidades)
 export const NOVIDADES: { data: string; titulo: string; itens: string[] }[] = [
+  { data: "2026-11-28", titulo: "Teste grátis de 14 dias", itens: [
+    "Qualquer academia pode criar o próprio app em “Teste grátis” (com Google ou e-mail), com o plano Completo por 14 dias",
+    "O admin vê quantos dias faltam e fala com o suporte num toque",
+    "Depois do prazo o app fica só para consulta até a liberação; nada é apagado",
+  ] },
   { data: "2026-11-28", titulo: "Entrar com Google, menu do seu jeito e cores da academia", itens: [
     "Entrar com Google no login",
     "Cadastre professor, admin ou aluno só com o nome: sai um link de convite com mensagem pronta para o WhatsApp",

@@ -8,6 +8,7 @@ import { dataHoraBR, dinheiro } from "@/lib/util";
 import { PLANOS_ESCOLHA, PRECO_PLANO, ROTULO_PLANO, precoBR } from "@/lib/planos";
 import { GuiaPlanos } from "@/components/GuiaPlanos";
 import { AcessoPronto, gerarConvite, type Acesso } from "@/components/AcessoPronto";
+import { TestesMaster } from "@/components/TestesMaster";
 import { criarLogin } from "@/lib/criarLogin";
 import { PainelEntrega } from "@/components/PainelEntrega";
 import { EditorPlataforma } from "@/components/EditorPlataforma";
@@ -185,6 +186,7 @@ export default function Master() {
 
       {aba === "academias" && (
         <>
+          <TestesMaster academias={Object.values(extra)} onMudou={carregar} />
           <div className="flex flex-wrap items-center gap-2">
             <input className="campo min-w-0 flex-1" type="search" placeholder="🔎 Buscar academia, endereço ou cidade" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar academia" />
             {nPilotos > 0 && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={verPilotos} onChange={(e) => setVerPilotos(e.target.checked)} /> mostrar pilotos ({nPilotos})</label>}

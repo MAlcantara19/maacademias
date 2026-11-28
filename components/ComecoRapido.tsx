@@ -5,7 +5,7 @@ import { supabaseNavegador } from "@/lib/supabase/client";
 import { DIAS_CURTOS } from "@/lib/util";
 
 // Modalidades prontas, com as faixas na ordem e as cores (dá para mudar depois em Turmas e equipe)
-const MODELOS = [
+export const MODELOS = [
   { nome: "Judô", icone: "🥋", cor: "#7c3aed", faixas: ["Branca", "Azul", "Amarela", "Laranja", "Verde", "Roxa", "Marrom", "Preta"],
     cores: ["#f5f5f5", "#1d4ed8", "#facc15", "#f97316", "#16a34a", "#7c3aed", "#78350f", "#111111"] },
   { nome: "Jiu-jitsu", icone: "🥋", cor: "#2563eb", faixas: ["Branca", "Azul", "Roxa", "Marrom", "Preta"],

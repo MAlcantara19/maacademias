@@ -69,6 +69,14 @@ export default function Planos() {
         ))}
       </section>
 
+      <section className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl border-2 p-6 sm:p-8" style={{ borderColor: "var(--cor)" }}>
+        <div>
+          <h2 className="text-3xl font-extrabold">Teste grátis por 14 dias</h2>
+          <p className="mt-1 text-suave">Crie o app da sua academia agora, com o plano Completo liberado. Sem cartão.</p>
+        </div>
+        <a href="/comecar" className="btn px-6 py-3 text-base">Criar minha academia</a>
+      </section>
+
       <section className="mt-10 rounded-3xl p-6 text-center text-white sm:p-10" style={{ background: "var(--cor)" }}>
         <h2 className="text-3xl font-extrabold">Seja uma das 6 academias fundadoras</h2>
         <p className="mx-auto mt-2 max-w-xl opacity-90">Tudo liberado e grátis até fevereiro de 2027. Depois, R$ 29 por mês com tudo por 12 meses. Em troca, a gente conversa sobre o que melhorar.</p>

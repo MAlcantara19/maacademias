@@ -6,6 +6,7 @@ import { Faixa } from "@/components/Faixa";
 import { dataHoraBR, dinheiro } from "@/lib/util";
 import { PLANOS_ESCOLHA, PRECO_PLANO, ROTULO_PLANO, precoBR } from "@/lib/planos";
 import { GuiaPlanos } from "@/components/GuiaPlanos";
+import { TestesMaster } from "@/components/TestesMaster";
 import { ChavinhasRecursos } from "@/components/ChavinhasRecursos";
 
 type Aba = "resumo" | "recursos" | "cobranca" | "dados";
@@ -120,6 +121,7 @@ export default function AcademiaMaster({ params }: { params: Promise<{ id: strin
       </div>
       {msg && <p className="rounded-xl bg-painel p-3 text-sm text-alerta" role="status">{msg} <button className="ml-2 underline" onClick={() => setMsg("")}>ok</button></p>}
 
+      {aba === "resumo" && <TestesMaster academias={[a]} onMudou={carregar} />}
       {aba === "resumo" && (
         <section className="space-y-3 rounded-2xl bg-painel p-4">
           <div className="grid grid-cols-3 gap-2 text-center">

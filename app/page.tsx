@@ -31,7 +31,8 @@ export default async function Inicio() {
             <span className="titulo text-xl font-bold">{nome}</span>
           </span>
           <div className="flex gap-2">
-            <Link href="/planos" className="btn-sec text-sm">Para academias</Link>
+            <Link href="/planos" className="btn-sec hidden text-sm sm:inline-flex">Para academias</Link>
+            <Link href="/comecar" className="btn-sec text-sm">🎁 Teste grátis</Link>
             <Link href="/login" className="btn-sec text-sm">Entrar</Link>
           </div>
         </header>

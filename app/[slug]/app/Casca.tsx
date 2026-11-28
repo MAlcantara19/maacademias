@@ -19,6 +19,7 @@ import { supabaseNavegador as sbFaixa } from "@/lib/supabase/client";
 import { BarraPiloto, ContasDoAparelho, EscolhaFamilia, useGuardaConta } from "@/components/TrocaConta";
 import { removerConta } from "@/lib/contasSalvas";
 import { BuscaRapida } from "@/components/BuscaRapida";
+import { AvisoTeste } from "@/components/AvisoTeste";
 import { emGrupos, montarMenu } from "@/lib/menu";
 import { estiloConteudo, estiloMenu, modoDoFundo } from "@/lib/coresTema";
 
@@ -165,7 +166,7 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
             </div>
           )}
           <BarraPiloto slug={ctx.academia.slug} />
-          <main className="mx-auto max-w-5xl px-4 pb-32 pt-5 md:px-6 md:pb-12 md:pt-6 lg:px-8 lg:pt-8"><EscolhaFamilia familia={familia} />{children}</main>
+          <main className="mx-auto max-w-5xl px-4 pb-32 pt-5 md:px-6 md:pb-12 md:pt-6 lg:px-8 lg:pt-8"><EscolhaFamilia familia={familia} />{ctx.equipe && <AvisoTeste academia={ctx.academia} />}{children}</main>
         </div>
 
         {/* Menu de baixo (celular) */}

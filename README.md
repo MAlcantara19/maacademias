@@ -310,6 +310,15 @@ O `piloto-academias.sql` pode ser rodado de novo a qualquer momento: ele recria 
 10. **Dependabot:** o arquivo `.github/dependabot.yml` já está no projeto. No GitHub, ative em Settings → Code security: “Dependabot alerts” e “Dependabot security updates”.
 
 
+## Atualização 37 (teste grátis de 14 dias)
+
+1. Rode `supabase/ATUALIZAR-34.sql` (precisa da 33).
+2. **/comecar**: a pessoa entra (Google ou e-mail) e cria a academia (`criar_minha_academia`): plano Completo, `status = teste`, `teste_ate = hoje + 14`, ela vira admin, já com a modalidade escolhida. O master recebe uma notificação. Uma academia em teste por pessoa.
+3. **No app**: faixa "Teste grátis: faltam X dias" para a equipe (`components/AvisoTeste.tsx`), com o WhatsApp do suporte (`plataforma.whatsapp`).
+4. **Depois do prazo** (ou pausada): a equipe só consulta (gatilho `bloquear_teste_vencido` em todas as tabelas da academia); alunos continuam usando; nada é apagado. Todo dia às 3h15 o pg_cron muda os testes vencidos para "aguardando" (`encerrar_testes`).
+5. **Master**: "🆕 Academias no teste grátis" no início do painel e na página da academia: Aprovar (plano e valor), Mais 7 dias ou Pausar (`decidir_teste`). Só quem está liberado aparece no diretório.
+6. Links "🎁 Teste grátis" na página inicial e em /planos.
+
 ## Atualização 36 (entrar com Google, convite por link, personalização em abas, cores e menu)
 
 1. Rode `supabase/ATUALIZAR-33.sql` (precisa da 32).
