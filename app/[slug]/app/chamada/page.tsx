@@ -17,6 +17,7 @@ import { liberado } from "@/lib/planos";
 import { reconhecer, rostosDaFoto } from "@/lib/rosto";
 import { enfileirar, enviarFila, lerCopia, lerFila, guardarCopia } from "@/lib/filaChamada";
 import { prepararVoz, quemFoiFalado } from "@/lib/vozChamada";
+import { AbasChamada } from "@/components/AbasChamada";
 
 function Chamada() {
   const ctx = useCtx();
@@ -520,6 +521,7 @@ function Chamada() {
         { titulo: "Fique de olho nos ícones", texto: "📌 pendência · 📨 aluno respondeu · 🙋 avisou ausência · 🎂 aniversário · 💳 mensalidade · ⚖️ peso para campeonato." },
       ]} />
       <h1 className="text-4xl font-extrabold">Chamada</h1>
+      <AbasChamada atual="chamada" />
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div>

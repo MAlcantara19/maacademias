@@ -2,6 +2,7 @@
 
 // Versões do banco (arquivos supabase/ATUALIZAR-xx.sql). grande = mexe em muita coisa: baixe o backup antes.
 export const VERSOES_BANCO: { versao: number; titulo: string; grande?: boolean }[] = [
+  { versao: 33, titulo: "Menu de cada academia e convite por link (entrar com Google)" },
   { versao: 32, titulo: "Pix e quem cobra por modalidade, repasses do ano e mensalidade por modalidade" },
   { versao: 31, titulo: "Mensalidade por professor, repasse, aviso de pagamento e turma de projeto social" },
   { versao: 30, titulo: "CPF opcional no cadastro e fila de graduação" },
@@ -39,6 +40,15 @@ export const VERSAO_BANCO_ATUAL = VERSOES_BANCO[0].versao;
 
 // Novidades para mostrar às academias (página /novidades)
 export const NOVIDADES: { data: string; titulo: string; itens: string[] }[] = [
+  { data: "2026-11-28", titulo: "Entrar com Google, menu do seu jeito e cores da academia", itens: [
+    "Entrar com Google no login",
+    "Cadastre professor, admin ou aluno só com o nome: sai um link de convite com mensagem pronta para o WhatsApp",
+    "Personalizar academia em abas: Perfil, Visual, Mensalidades, Chamada e avisos, Menu e funções, Contrato e backup",
+    "Cores do app: botões, menu e fundo (com paletas prontas) e letras dos títulos bem diferentes entre si",
+    "Menu: escolha a ordem e o que aparece; o que fica escondido abre pela busca",
+    "Busca no topo da tela no computador",
+    "Chamada e Lista de presença lado a lado; a lista ficou colorida (verde veio, vermelho faltou) e tem a visão por aula",
+  ] },
   { data: "2026-11-27", titulo: "Pix por modalidade, repasses e página nova", itens: [
     "Mensalidades em abas: Mês, Pix e planos, e Repasses",
     "Cada modalidade pode ter quem cobra e o próprio Pix (ex.: o judô cobrado pelo professor de judô)",

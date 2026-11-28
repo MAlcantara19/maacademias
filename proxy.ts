@@ -44,7 +44,7 @@ export async function proxy(request: NextRequest) {
 
   // 1) Domínio próprio → reescreve /qualquer-coisa para /<slug>/qualquer-coisa
   let resposta: NextResponse;
-  if (!eDominioPrincipal(host) && !pathname.startsWith("/login") && !pathname.startsWith("/auth") && !pathname.startsWith("/status") && !pathname.startsWith("/minha-conta") && !pathname.startsWith("/master") && !pathname.startsWith("/conheca") && !pathname.startsWith("/demo") && !pathname.startsWith("/planos") && !pathname.startsWith("/termos") && !pathname.startsWith("/privacidade")) {
+  if (!eDominioPrincipal(host) && !pathname.startsWith("/login") && !pathname.startsWith("/auth") && !pathname.startsWith("/convite") && !pathname.startsWith("/status") && !pathname.startsWith("/minha-conta") && !pathname.startsWith("/master") && !pathname.startsWith("/conheca") && !pathname.startsWith("/demo") && !pathname.startsWith("/planos") && !pathname.startsWith("/termos") && !pathname.startsWith("/privacidade")) {
     const slug = await slugDoDominio(host);
     if (slug && !pathname.startsWith(`/${slug}`)) {
       const url = request.nextUrl.clone();
@@ -59,7 +59,7 @@ export async function proxy(request: NextRequest) {
 
   // 2) Páginas públicas (início, página da academia, planos…) não precisam de login: segue direto
   const precisaSessao = /\/app(\/|$)/.test(pathname) || /\/(checkin|cadastro)(\/|$)/.test(pathname) ||
-    ["/login", "/auth", "/master", "/minha-conta", "/demo"].some((p) => pathname.startsWith(p));
+    ["/login", "/auth", "/convite", "/master", "/minha-conta", "/demo"].some((p) => pathname.startsWith(p));
   if (!precisaSessao) return resposta;
 
   // 3) Mantém a sessão do Supabase renovada

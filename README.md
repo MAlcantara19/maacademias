@@ -310,6 +310,27 @@ O `piloto-academias.sql` pode ser rodado de novo a qualquer momento: ele recria 
 10. **Dependabot:** o arquivo `.github/dependabot.yml` já está no projeto. No GitHub, ative em Settings → Code security: “Dependabot alerts” e “Dependabot security updates”.
 
 
+## Atualização 36 (entrar com Google, convite por link, personalização em abas, cores e menu)
+
+1. Rode `supabase/ATUALIZAR-33.sql` (precisa da 32).
+2. **Entrar com Google** (`lib/google.tsx`, volta em `/auth/callback`). Precisa ligar no Supabase:
+   - Google Cloud → APIs e serviços → Credenciais → Criar ID do cliente OAuth (Aplicativo da Web).
+     URI de redirecionamento autorizado: `https://<projeto>.supabase.co/auth/v1/callback`.
+   - Supabase → Authentication → Sign In / Providers → Google: cole o Client ID e o Client Secret e ligue.
+   - Supabase → Authentication → URL Configuration: Site URL do app e, em Redirect URLs, `https://maacademias.vercel.app/**` (e `http://localhost:3000/**` para testar).
+3. **Convite por link** (tabela `convites`, `criar_convite`, `ver_convite`, `aceitar_convite`, página `/convite/[codigo]`, `/api/convite-conta`):
+   cadastra a pessoa só com o nome; a pessoa abre o link, confirma que é ela e entra com o Google ou cria e-mail e senha. Se ela já usa o app em outra academia, os vínculos passam para a conta dela.
+   Aparece ao cadastrar professor/admin (Turmas e equipe), ao criar academia no master (admin) e na ficha do aluno ("🔗 Convite de acesso"), sempre com a mensagem pronta para copiar ou mandar no WhatsApp.
+4. **Personalizar academia em abas** (`?aba=perfil|visual|cobranca|regras|menu|docs`) com o botão Salvar sempre à vista.
+5. **Cores** (`tema.cores_app = { fundo, menu, botao }`, `lib/coresTema.ts`): paletas prontas e cores livres; os textos se ajustam ao fundo. Valem no app e na página pública.
+   **Letras**: Esportiva, Impacto (Bebas Neue), Tecnológica (Russo One), Simples, Moderna, Clássica (Merriweather) e Arredondada (Nunito).
+   **Faixa do topo** agora lisa, sem pontilhado.
+6. **Menu** (`academias.menu`, `lib/menu.ts`, editor em Personalizar → Menu e funções): ordem e o que aparece, para a equipe e para os alunos.
+   Começam escondidos: QR Codes, Lista de presença, Telão, Totem, Cronômetro e Recordes (abrem pela busca e pelos atalhos da Chamada).
+7. **Busca** no topo da tela no computador (Ctrl+K), achando também as telas escondidas do menu.
+8. **Chamada** com abas "Fazer chamada | Lista de presença" e atalhos para QR Codes, Telão, Totem e Cronômetro.
+   **Lista de presença** colorida (verde veio, vermelho faltou, cinza sem aula), frequência por aluno e visão "por aula".
+
 ## Atualização 35 (Pix por modalidade, repasses do ano, página da academia e pilotos com histórico)
 
 1. Rode `supabase/ATUALIZAR-32.sql` (precisa da 31) e depois o `supabase/piloto-academias.sql` inteiro (ele apaga e recria os pilotos).

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { destinoDepoisDoLogin } from "@/lib/destino";
+import { IconeGoogle, entrarComGoogle } from "@/lib/google";
 import { listarContas, marcarSessao, removerConta, salvarContaAtual, trocarParaConta, type ContaSalva } from "@/lib/contasSalvas";
 
 // Traduz os erros do Supabase para algo que dá para resolver
@@ -32,6 +33,15 @@ function FormLogin() {
   useEffect(() => {
     setContas(listarContas());
     // senha provisória vencida (48 h): sai e explica
+    if (params.get("erro")) setMsg(params.get("erro") || "");
+    // voltou do Google: segue para a academia
+    if (params.get("google") === "1") {
+      sb.auth.getSession().then(async ({ data }) => {
+        if (!data.session) return;
+        setCarregando(true);
+        await depoisDeEntrar(data.session.user.email || "");
+      });
+    }
     if (params.get("expirou") === "1") {
       sb.auth.signOut({ scope: "local" }).finally(() => setMsg("Sua senha provisória venceu (vale 48 horas). Toque em “Esqueci a senha” para pedir outra."));
     }
@@ -160,6 +170,15 @@ function FormLogin() {
         </section>
       )}
       <h1 className="text-5xl font-extrabold">{primeiro ? "Primeiro acesso" : "Entrar"}</h1>
+      {!primeiro && (
+        <>
+          <button type="button" disabled={carregando} className="btn-sec w-full gap-3 py-3 text-base"
+            onClick={async () => { setMsg(""); const e = await entrarComGoogle(sb, params.get("next") || ""); if (e) setMsg(e); }}>
+            <IconeGoogle /> Entrar com Google
+          </button>
+          <p className="flex items-center gap-3 text-xs text-suave"><span className="h-px flex-1 bg-linha" />ou com e-mail e senha<span className="h-px flex-1 bg-linha" /></p>
+        </>
+      )}
       <p className="text-suave">{primeiro ? "Use o mesmo e-mail que você passou para a academia e crie sua senha." : "Use o e-mail ou o WhatsApp do seu cadastro na academia."}</p>
       <div>
         <label className="rotulo" htmlFor="email">{primeiro ? "E-mail" : "E-mail ou WhatsApp"}</label>

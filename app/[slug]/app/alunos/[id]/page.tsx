@@ -1,5 +1,6 @@
 "use client";
 import { BotaoNovaSenha, HistoricoSenhas } from "@/components/NovaSenha";
+import { AcessoPronto, gerarConvite, type Acesso } from "@/components/AcessoPronto";
 import { MetaSemana } from "@/components/MetaSemana";
 import { SeletorFoto } from "@/components/RecortarFoto";
 import { comprimir } from "@/lib/imagem";
@@ -42,6 +43,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
   const [aberto, setAberto] = useState("");
   const [msg, setMsg] = useState("");
   const [login, setLogin] = useState<any>(null);
+  const [acesso, setAcesso] = useState<Acesso | null>(null);
   const meu = ctx.meusAlunos.some((m) => m.id === id);
 
   async function carregar() {
@@ -175,7 +177,17 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
     });
     const j = await r.json();
     if (!r.ok) return setMsg(j.erro || "Não foi possível criar o login.");
-    setLogin(j); carregar();
+    setLogin(null);
+    const conv = await gerarConvite(sb, a.perfil_id, ctx.academia.id);
+    setAcesso({ nome: a.nome, telefone: x.perfil?.telefone || a.whatsapp, academia: ctx.academia.nome, email: j.email, senha: j.senha, convite: conv.codigo });
+    carregar();
+  }
+  // Sem e-mail (comum em projeto social): convite por link, entra com o Google
+  async function convidar() {
+    setMsg("");
+    const c = await gerarConvite(sb, a.perfil_id, ctx.academia.id);
+    if (c.erro) return setMsg(c.erro);
+    setAcesso({ nome: a.nome, telefone: x.perfil?.telefone || a.whatsapp, academia: ctx.academia.nome, convite: c.codigo });
   }
 
   // Tempo de academia: "8 meses", "1 ano e 3 meses"
@@ -214,6 +226,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
           {z && ctx.equipe && <a href={z} target="_blank" className="btn">WhatsApp</a>}
           {podeEditar && <button className="btn-sec" onClick={() => setAberto("dados")}>Editar dados</button>}
           {ctx.equipe && !a.tem_login && x.perfil?.email && <button className="btn-sec" onClick={criarLogin}>Criar login</button>}
+          {ctx.equipe && !a.tem_login && <button className="btn-sec" onClick={convidar}>🔗 Convite de acesso</button>}
           {ctx.equipe && a.tem_login && <BotaoNovaSenha perfilId={a.perfil_id} nome={a.apelido || a.nome} telefone={x.perfil?.telefone || a.whatsapp} />}
           {ctx.equipe && <Link className="btn-sec" href={`${base}/tecnicas/exame?aluno=${id}`}>Exame de faixa</Link>}
         </div>
@@ -235,6 +248,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       {msg && !aberto && <p className="text-sm text-alerta">{msg}</p>}
+      {acesso && <AcessoPronto acesso={acesso} onFechar={() => setAcesso(null)} />}
       {login && (
         <section className="rounded-2xl border-2 border-ok bg-painel p-4">
           <p className="font-semibold">Login criado ✓</p>

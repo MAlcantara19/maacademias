@@ -6,6 +6,7 @@ import { supabaseServidor } from "@/lib/supabase/server";
 import { buscarAcademia, corDa, modulo } from "@/lib/academia";
 import { DIAS_CURTOS, DIAS, hora, whatsapp, dataHoraBR } from "@/lib/util";
 import { FaixaTopo } from "@/components/FaixaTopo";
+import { estiloConteudo, modoDoFundo } from "@/lib/coresTema";
 import { Avatar } from "@/components/Avatar";
 import { FormExperimental } from "./FormExperimental";
 import { BotaoWhats } from "@/components/BotaoWhats";
@@ -97,8 +98,8 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
   };
 
   return (
-    <div style={{ ["--cor" as any]: cor }} className="min-h-dvh bg-fundo pb-28 text-texto"
-      data-modo={academia.tema?.modo || "escuro"} data-fonte={academia.tema?.fonte || "esportiva"}>
+    <div style={{ ["--cor" as any]: cor, ...estiloConteudo(academia) } as any} className="min-h-dvh bg-fundo pb-28 text-texto"
+      data-modo={modoDoFundo(academia) || academia.tema?.modo || "escuro"} data-fonte={academia.tema?.fonte || "esportiva"}>
       <BarraPiloto slug={academia.slug} />
       {/* Topo */}
       <header className="relative overflow-hidden">

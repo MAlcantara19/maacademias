@@ -8,6 +8,7 @@ import { Faixa } from "@/components/Faixa";
 import { Avatar } from "@/components/Avatar";
 import { Equipe } from "./Equipe";
 import { SeletorGraduacao } from "@/components/SeletorGraduacao";
+import { AcessoPronto, gerarConvite, type Acesso } from "@/components/AcessoPronto";
 
 const CORES_PADRAO: Record<string, string> = {
   branca: "#f5f5f5", branco: "#f5f5f5", cinza: "#9ca3af", amarela: "#facc15", amarelo: "#facc15", laranja: "#f97316",
@@ -28,6 +29,7 @@ export default function Gestao() {
   const [form, setForm] = useState<any>(null);
   const [hor, setHor] = useState<Record<string, any>>({});
   const [msg, setMsg] = useState("");
+  const [acesso, setAcesso] = useState<Acesso | null>(null);
   const [vagas, setVagas] = useState<Record<string, any>>({});
   const [fila, setFila] = useState<any[]>([]);
   const [novoFila, setNovoFila] = useState<Record<string, any>>({});
@@ -37,7 +39,7 @@ export default function Gestao() {
     const [m, t, p, a] = await Promise.all([
       sb.from("modalidades").select("*").eq("academia_id", acad).order("ordem"),
       sb.from("turmas").select("*, horarios(*)").eq("academia_id", acad).order("nome"),
-      sb.from("membros").select("id, perfil_id, papel, ativo, perfis(nome, apelido, email, foto_url, telefone), professores_modalidades(modalidade_id, whatsapp_publico, bio, graduacao)").eq("academia_id", acad).in("papel", ["professor", "admin"]),
+      sb.from("membros").select("id, perfil_id, papel, ativo, perfis(nome, apelido, email, foto_url, telefone, user_id), professores_modalidades(modalidade_id, whatsapp_publico, bio, graduacao)").eq("academia_id", acad).in("papel", ["professor", "admin"]),
       sb.from("membros").select("perfil_id, perfis(nome)").eq("academia_id", acad).eq("papel", "aluno").eq("ativo", true),
     ]);
     setMods(m.data || []); setTurmas(t.data || []); setProfs(p.data || []); setAlunos(a.data || []);
@@ -122,9 +124,9 @@ export default function Gestao() {
   async function salvarProfessor() {
     let perfilId = form.perfil_id;
     if (!perfilId) {
-      if (!form.nome || !form.email) return setMsg("Preencha nome e e-mail do professor.");
+      if (!form.nome?.trim()) return setMsg("Preencha o nome. O e-mail é opcional: sem ele, a pessoa ativa o acesso pelo link do convite.");
       perfilId = crypto.randomUUID();
-      const r = await sb.from("perfis").insert({ id: perfilId, nome: form.nome, email: form.email.trim().toLowerCase(), telefone: form.whatsapp || null });
+      const r = await sb.from("perfis").insert({ id: perfilId, nome: form.nome.trim(), email: form.email?.trim().toLowerCase() || null, telefone: form.whatsapp || null });
       if (r.error) return setMsg(r.error.message);
     }
     const membroId = crypto.randomUUID();
@@ -135,11 +137,14 @@ export default function Gestao() {
     if ((form.modalidades || []).length) {
       await sb.from("professores_modalidades").insert(form.modalidades.map((m: string) => ({ membro_id: membroId, modalidade_id: m, whatsapp_publico: form.whatsapp || null, bio: form.bio || null, graduacao: form.graduacao || null })));
     }
-    const acesso = await criarLogin(sb, perfilId);
-    setMsg(acesso.senha
-      ? `Professor cadastrado! Acesso: ${acesso.email} · senha provisória ${acesso.senha} (ele troca no primeiro acesso).`
-      : `Professor cadastrado. ${acesso.erro || ""}`);
-    setForm(null); carregar();
+    // Acesso: convite por link (entra com o Google) e, se tiver e-mail, também senha provisória
+    const { data: pf } = await sb.from("perfis").select("nome, email, telefone, user_id").eq("id", perfilId).maybeSingle();
+    if (pf?.user_id) { setMsg(`${pf.nome} cadastrado(a). Essa pessoa já tem login: é só entrar.`); setForm(null); carregar(); return; }
+    const conv = await gerarConvite(sb, perfilId, acad);
+    const login = pf?.email ? await criarLogin(sb, perfilId) : {};
+    setAcesso({ nome: pf?.nome || form.nome, telefone: pf?.telefone || form.whatsapp, academia: ctx.academia.nome, convite: conv.codigo,
+      email: (login as any).email, senha: (login as any).senha, erro: conv.erro });
+    setMsg(""); setForm(null); carregar();
   }
   async function alternarModalidadeProf(p: any, modId: string) {
     const tem = (p.professores_modalidades || []).some((x: any) => x.modalidade_id === modId);
@@ -163,6 +168,7 @@ export default function Gestao() {
         ))}
       </div>
       {msg && <p className="text-sm text-suave">{msg}</p>}
+      {acesso && <AcessoPronto acesso={acesso} onFechar={() => setAcesso(null)} />}
 
       {/* ===== Turmas ===== */}
       {aba === "turmas" && (
@@ -343,7 +349,8 @@ export default function Gestao() {
               ) : (
                 <>
                   <input className="campo" placeholder="Nome" onChange={(e) => f("nome", e.target.value)} />
-                  <input className="campo" type="email" placeholder="E-mail (para o login)" onChange={(e) => f("email", e.target.value)} />
+                  <input className="campo" type="email" placeholder="E-mail (opcional)" onChange={(e) => f("email", e.target.value)} />
+                  <p className="text-xs text-suave sm:col-span-2">Sem e-mail? Tudo bem: ao salvar sai um link de convite para mandar no WhatsApp. A pessoa confirma que é ela e entra com o Google.</p>
                 </>
               )}
               <input className="campo" placeholder="WhatsApp público (5524999999999)" onChange={(e) => f("whatsapp", e.target.value)} />

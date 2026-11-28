@@ -7,6 +7,8 @@ import { Faixa } from "@/components/Faixa";
 import { dataHoraBR, dinheiro } from "@/lib/util";
 import { PLANOS_ESCOLHA, PRECO_PLANO, ROTULO_PLANO, precoBR } from "@/lib/planos";
 import { GuiaPlanos } from "@/components/GuiaPlanos";
+import { AcessoPronto, gerarConvite, type Acesso } from "@/components/AcessoPronto";
+import { criarLogin } from "@/lib/criarLogin";
 import { PainelEntrega } from "@/components/PainelEntrega";
 import { EditorPlataforma } from "@/components/EditorPlataforma";
 import { AvisarNovidade, BackupGeral, DataPilotos, ErrosAbertos, ModoManutencao, SaudeAcademias, StatusIntegracoes, UsoSupabase, VersaoBanco } from "@/components/PainelSistema";
@@ -23,6 +25,7 @@ export default function Master() {
   const [nova, setNova] = useState<any>(null);
   const [resetando, setResetando] = useState(false);
   const [msg, setMsg] = useState("");
+  const [acesso, setAcesso] = useState<Acesso | null>(null);
   const [aba, setAba] = useState<"resumo" | "academias" | "sistema">("resumo");
   const [busca, setBusca] = useState("");
   const [verPilotos, setVerPilotos] = useState(false);
@@ -60,15 +63,22 @@ export default function Master() {
       whatsapp: nova.whatsapp || null, cores: { primaria: nova.cor || "#7c3aed" }, no_diretorio: true,
     });
     if (error) return setMsg(error.message.includes("duplicate") ? "Já existe uma academia com esse endereço." : error.message);
-    if (nova.admin_email) {
-      const email = nova.admin_email.trim().toLowerCase();
-      const { data: existente } = await sb.from("perfis").select("id").ilike("email", email).limit(1);
+    // Admin: só o nome já basta. Sai um convite por link (entra com o Google); com e-mail, também a senha provisória.
+    let novoAcesso: Acesso | null = null;
+    if (nova.admin_nome?.trim() || nova.admin_email?.trim()) {
+      const email = nova.admin_email?.trim().toLowerCase() || null;
+      const { data: existente } = email ? await sb.from("perfis").select("id, user_id").ilike("email", email).limit(1) : { data: [] as any[] };
       let perfilId = existente?.[0]?.id;
-      if (!perfilId) { perfilId = crypto.randomUUID(); await sb.from("perfis").insert({ id: perfilId, nome: nova.admin_nome || email, email }); }
+      if (!perfilId) { perfilId = crypto.randomUUID(); await sb.from("perfis").insert({ id: perfilId, nome: nova.admin_nome?.trim() || email, email, telefone: nova.admin_tel || null }); }
       await sb.from("membros").insert({ academia_id: id, perfil_id: perfilId, papel: "admin" });
+      if (!existente?.[0]?.user_id) {
+        const conv = await gerarConvite(sb, perfilId, id);
+        const login: any = email ? await criarLogin(sb, perfilId) : {};
+        novoAcesso = { nome: nova.admin_nome?.trim() || email || "", telefone: nova.admin_tel, academia: nova.nome, convite: conv.codigo, email: login.email, senha: login.senha, erro: conv.erro || login.erro };
+      }
     }
     if (nova.valor) await sb.from("plataforma_contratos").insert({ academia_id: id, valor_mensal: Number(nova.valor), dia_vencimento: Number(nova.dia || 10) });
-    setNova(null); setMsg("Academia criada!"); carregar();
+    setNova(null); setMsg(novoAcesso ? "Academia criada! Mande o acesso para o admin:" : "Academia criada!"); setAcesso(novoAcesso); carregar();
   }
   async function registrarPagamento(a: any) {
     const comp = new Date(); comp.setDate(1);
@@ -128,6 +138,7 @@ export default function Master() {
         <Aba id="sistema">🛠️ Sistema</Aba>
       </div>
       {msg && <p className="rounded-xl bg-painel p-3 text-sm text-alerta" role="status">{msg} <button className="ml-2 underline" onClick={() => setMsg("")}>ok</button></p>}
+      {acesso && <AcessoPronto acesso={acesso} onFechar={() => setAcesso(null)} />}
 
       {aba === "resumo" && (
         <>
@@ -192,7 +203,9 @@ export default function Master() {
               <span />
               <div className="sm:col-span-2"><GuiaPlanos /></div>
               <input className="campo" placeholder="Nome do admin (dono)" onChange={(e) => setNova({ ...nova, admin_nome: e.target.value })} />
-              <input className="campo" type="email" placeholder="E-mail do admin" onChange={(e) => setNova({ ...nova, admin_email: e.target.value })} />
+              <input className="campo" type="email" placeholder="E-mail do admin (opcional)" onChange={(e) => setNova({ ...nova, admin_email: e.target.value })} />
+              <input className="campo" type="tel" placeholder="WhatsApp do admin (para mandar o convite)" onChange={(e) => setNova({ ...nova, admin_tel: e.target.value })} />
+              <p className="text-xs text-suave sm:col-span-2">Sem e-mail? Só o nome basta: sai um link de convite. O admin abre, confirma que é ele e entra com o Google.</p>
               <input className="campo" inputMode="decimal" placeholder="Quanto paga por mês para você (opcional)" onChange={(e) => setNova({ ...nova, valor: e.target.value })} />
               <input className="campo" type="number" placeholder="Dia do vencimento" onChange={(e) => setNova({ ...nova, dia: e.target.value })} />
               <input type="color" className="h-12 w-full rounded-xl" value={nova.cor} onChange={(e) => setNova({ ...nova, cor: e.target.value })} />

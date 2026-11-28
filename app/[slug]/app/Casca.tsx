@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ProvedorCtx, type Ctx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { VerComo } from "@/components/VerComo";
-import { Faixa } from "@/components/Faixa";
+import { FaixaTopo } from "@/components/FaixaTopo";
 import { BoasVindas } from "@/components/BoasVindas";
 import { Contrato } from "@/components/Contrato";
 import { liberado } from "@/lib/planos";
@@ -19,14 +19,8 @@ import { supabaseNavegador as sbFaixa } from "@/lib/supabase/client";
 import { BarraPiloto, ContasDoAparelho, EscolhaFamilia, useGuardaConta } from "@/components/TrocaConta";
 import { removerConta } from "@/lib/contasSalvas";
 import { BuscaRapida } from "@/components/BuscaRapida";
-
-type Item = { href: string; rotulo: string; icone: string; m?: string; g?: string };
-// Menu da equipe em blocos, para não virar uma lista enorme
-const GRUPOS = ["Tatame", "Alunos", "Dinheiro", "Competição", "Academia"];
-function emGrupos<T extends { g?: string }>(l: T[]) {
-  const soltos = l.filter((i) => !i.g || !GRUPOS.includes(i.g));
-  return [{ nome: "", itens: soltos }, ...GRUPOS.map((nome) => ({ nome, itens: l.filter((i) => i.g === nome) }))].filter((x) => x.itens.length);
-}
+import { emGrupos, montarMenu } from "@/lib/menu";
+import { estiloConteudo, estiloMenu, modoDoFundo } from "@/lib/coresTema";
 
 export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras = [], familia = null, children }: { ctx: Ctx; cor: string; naoLidas: number; vendoComo?: any; verComoNivel?: string; outras?: any[]; familia?: any; children: React.ReactNode }) {
   const path = usePathname();
@@ -45,7 +39,10 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
   // Modo claro/escuro escolhido pela pessoa (vale só neste aparelho); "" = o da academia
   const [meuTema, setMeuTema] = useState("");
   useEffect(() => { try { setMeuTema(localStorage.getItem("ma_tema") || ""); } catch { /* */ } }, []);
-  const modo = meuTema || ctx.academia.tema?.modo || "escuro";
+  // fundo escolhido pela academia (Personalizar → Visual) decide se o app é claro ou escuro
+  const modoAcademia = modoDoFundo(ctx.academia) || ctx.academia.tema?.modo || "escuro";
+  const modo = meuTema || modoAcademia;
+  const corPropria = !meuTema || meuTema === modoAcademia; // a pessoa não trocou o modo no aparelho
   function trocarTema() {
     const prox = modo === "escuro" ? "claro" : "escuro";
     setMeuTema(prox);
@@ -69,61 +66,9 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
   );
   const base = `/${ctx.academia.slug}/app`;
 
-  const plano = ctx.academia; // plano + chavinhas do master
-  const mod = (n: string) => ctx.academia.modulos?.[n] !== false && liberado(plano, n);
-  const itens: Item[] = (ctx.equipe
-    ? [
-        { href: base, rotulo: "Início", icone: "🏠" },
-        { href: `${base}/chamada`, rotulo: "Chamada", icone: "✅", g: "Tatame" },
-        { href: `${base}/qrcodes`, rotulo: "QR Codes", icone: "📱", g: "Tatame" },
-        { href: `${base}/alunos`, rotulo: "Alunos", icone: "👥", g: "Alunos" },
-        { href: `${base}/ranking`, rotulo: "Ranking", icone: "📊", m: "ranking", g: "Competição" },
-        { href: `${base}/recordes`, rotulo: "Recordes", icone: "🏆", g: "Competição" },
-        { href: `${base}/calendario`, rotulo: "Calendário", icone: "📅", g: "Tatame" },
-        { href: `${base}/campeonatos`, rotulo: "Campeonatos", icone: "🥇", m: "campeonatos", g: "Competição" },
-        { href: `${base}/feed`, rotulo: "Feed", icone: "📸", m: "feed", g: "Academia" },
-        { href: `${base}/mensalidades`, rotulo: "Mensalidades", icone: "💳", m: "mensalidades", g: "Dinheiro" },
-        ...(ctx.academia.mensalidade_por_professor ? [{ href: `${base}/mensalidades?aba=repasses`, rotulo: "Repasses", icone: "💸", m: "mensalidades", g: "Dinheiro" }] : []),
-        { href: `${base}/pendencias`, rotulo: "Pendências", icone: "📌", g: "Alunos" },
-        { href: `${base}/avisos`, rotulo: "Avisos", icone: "📣", g: "Alunos" },
-        { href: `${base}/relatorio`, rotulo: "Relatório do mês", icone: "📊", g: "Dinheiro" },
-        { href: `${base}/lista-presenca`, rotulo: "Lista de presença", icone: "🧾", g: "Tatame" },
-        { href: `${base}/planos`, rotulo: "Planos de aula", icone: "📝", g: "Tatame" },
-        { href: `${base}/tecnicas`, rotulo: "Técnicas e exames", icone: "🥋", g: "Tatame" },
-        { href: `${base}/estudar`, rotulo: "Estudar", icone: "🧠", g: "Tatame" },
-        { href: `${base}/cronometro`, rotulo: "Cronômetro", icone: "⏱️", g: "Tatame" },
-        { href: `${base}/telao`, rotulo: "Telão (modo TV)", icone: "📺", g: "Tatame" },
-        { href: `${base}/particulares`, rotulo: "Aulas particulares", icone: "🗓️", g: "Tatame" },
-        { href: `${base}/totem`, rotulo: "Modo totem", icone: "📟", m: "totem", g: "Tatame" },
-        { href: `${base}/experimentais`, rotulo: "Aulas experimentais", icone: "🙋", m: "aula_experimental", g: "Alunos" },
-        { href: `${base}/gestao`, rotulo: "Turmas e equipe", icone: "🗂️", g: "Academia" },
-        { href: `${base}/notificacoes`, rotulo: "Notificações", icone: "🔔", g: "Alunos" },
-        { href: `${base}/config`, rotulo: "Personalizar academia", icone: "🎨", g: "Academia" },
-        { href: "/novidades", rotulo: "Novidades do app", icone: "🆕", g: "Academia" },
-      ]
-    : [
-        { href: base, rotulo: "Início", icone: "🏠" },
-        { href: `${base}/turmas`, rotulo: "Turmas", icone: "👥" },
-        { href: `${base}/carteirinha`, rotulo: "Carteirinha", icone: "💳", m: "carteirinha" },
-        { href: `${base}/meu`, rotulo: ctx.meusAlunos.length > 1 || !ctx.meusAlunos[0]?.eu ? "Meus atletas" : "Meu perfil", icone: "🥋" },
-        { href: `${base}/feed`, rotulo: "Feed", icone: "📸", m: "feed" },
-        { href: `${base}/ranking`, rotulo: "Ranking", icone: "🏆", m: "ranking" },
-        { href: `${base}/calendario`, rotulo: "Calendário", icone: "📅" },
-        { href: `${base}/tecnicas`, rotulo: "Matéria da faixa", icone: "📚" },
-        { href: `${base}/estudar`, rotulo: "Estudar", icone: "🧠" },
-        { href: `${base}/particulares`, rotulo: "Aula particular", icone: "🗓️" },
-        { href: `${base}/mensalidades`, rotulo: "Mensalidades", icone: "💳", m: "mensalidades" },
-        { href: `${base}/pendencias`, rotulo: "Pendências", icone: "📌" },
-        { href: `${base}/notificacoes`, rotulo: "Notificações", icone: "🔔" },
-      ]
-  ).filter((i: any) => !i.m || mod(i.m) || (i.m === "feed" && ctx.academia.modulos?.galeria === true))
-   .filter((i: any) => !(i.href.endsWith("/tecnicas") || i.href.endsWith("/estudar")) || ctx.academia.modulos?.tecnicas === true)
-   .filter((i: any) => !i.href.endsWith("/feed") || liberado(plano, "feed") || liberado(plano, "galeria"))
-   .filter((i: any) => !i.href.endsWith("/relatorio") || (ctx.admin && liberado(plano, "relatorio")))
-   .filter((i: any) => !i.href.endsWith("/config") || ctx.admin)
-   .filter((i: any) => !(ctx.equipe && !ctx.admin && (i.href.endsWith("/mensalidades") || i.href.endsWith("aba=repasses")) && !ctx.academia.professor_ve_mensalidades && !ctx.academia.mensalidade_por_professor))
-   .map((i: any) => (ctx.equipe && !ctx.admin && i.href.endsWith("/gestao") ? { ...i, rotulo: "Minhas turmas" } : i))
-   .map((i: any) => (i.href.endsWith("/feed") && ctx.academia.modulos?.feed === false ? { ...i, rotulo: "Galeria", icone: "📁" } : i));
+  // Menu: o que esta pessoa pode ver, na ordem que a academia escolheu (Personalizar → Menu).
+  // O que está escondido do menu continua achável pela busca.
+  const { visiveis: itens, todos: todasTelas } = montarMenu(ctx, base);
 
   function verComo(valor: string) {
     document.cookie = `ver_como=${valor}; path=/; max-age=${valor ? 7200 : 0}`;
@@ -145,7 +90,7 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
   return (
     <ProvedorCtx value={ctx}>
     <EstiloFaixaCtx.Provider value={{ estilo: ctx.academia.estilo_grau || "barra", cores: coresFaixas }}>
-      <div style={{ ["--cor" as any]: cor }} className="min-h-dvh bg-fundo text-texto md:flex"
+      <div style={{ ["--cor" as any]: cor, ...estiloConteudo(ctx.academia, !corPropria) } as any} className="min-h-dvh bg-fundo text-texto md:flex"
         data-modo={modo} data-fonte={ctx.academia.tema?.fonte || "esportiva"}>
         {!vendoComo && <BoasVindas perfil={ctx.perfil} academia={ctx.academia} equipe={ctx.equipe} />}
         <EfeitosTela tipo={efeito} logo={ctx.academia.logo_url} />
@@ -154,10 +99,9 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
         <Contrato ctx={ctx} />
         {!ctx.equipe && <BotaoWhats numero={ctx.academia.whatsapp} acima texto={`Oi! Sou aluno(a) da ${ctx.academia.nome}.`} rotulo={`Falar com a ${ctx.academia.nome}`} />}
         {/* Lateral (computador) */}
-        <aside className="nao-imprimir sticky top-0 hidden h-dvh w-60 shrink-0 lg:w-64 flex-col border-r border-linha bg-painel p-4 md:flex">
+        <aside style={estiloMenu(ctx.academia, !corPropria) as any} className="nao-imprimir sticky top-0 hidden h-dvh w-60 shrink-0 lg:w-64 flex-col border-r border-linha bg-painel p-4 text-texto md:flex">
           <Link href={`/${ctx.academia.slug}`} className="titulo text-2xl font-extrabold">{ctx.academia.nome}</Link>
-          <Faixa cor={cor} graus={2} altura={8} className="mb-2 mt-2" />
-          {ctx.equipe && <BuscaRapida academiaId={ctx.academia.id} base={base} telas={itens} atalho className="campo mb-3 py-1.5 text-left text-sm text-suave" />}
+          <FaixaTopo academia={ctx.academia} cor={cor} altura={6} className="mb-3 mt-2" />
           {outras.length > 0 && (
             <select className="campo mb-3 py-1.5 text-sm" value="" onChange={(e) => e.target.value && router.push(`/${e.target.value}/app`)} aria-label="Trocar de academia">
               <option value="">↔ Trocar de academia</option>
@@ -197,12 +141,19 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
           <header className="nao-imprimir sticky top-0 z-20 flex items-center justify-between border-b border-linha bg-fundo/95 px-4 pb-3 pt-[max(.75rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
             <Link href={base} className="titulo truncate text-xl font-extrabold">{ctx.academia.nome}</Link>
             <span className="flex items-center gap-1">
-            {ctx.equipe && <BuscaRapida academiaId={ctx.academia.id} base={base} telas={itens} className="p-1 text-xl" />}
+            {ctx.equipe && <BuscaRapida academiaId={ctx.academia.id} base={base} telas={todasTelas} className="p-1 text-xl" />}
             <Link href={`${base}/notificacoes`} className="relative p-1 text-xl" aria-label="Notificações">
               🔔{naoLidas > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-erro px-1.5 text-[10px] text-white">{naoLidas}</span>}
             </Link>
             </span>
           </header>
+          {/* Topo (computador): busca e notificações à direita, em todas as telas */}
+          <div className="nao-imprimir sticky top-0 z-20 hidden items-center justify-end gap-2 border-b border-linha bg-fundo/90 px-6 py-2 backdrop-blur md:flex lg:px-8">
+            {ctx.equipe && <BuscaRapida academiaId={ctx.academia.id} base={base} telas={todasTelas} atalho className="campo w-72 py-1.5 text-left text-sm text-suave" />}
+            <Link href={`${base}/notificacoes`} className="relative rounded-xl px-2 py-1 text-xl hover:bg-painel" aria-label="Notificações">
+              🔔{naoLidas > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-erro px-1.5 text-[10px] text-white">{naoLidas}</span>}
+            </Link>
+          </div>
 
           {vendoComo && (
             <div className="nao-imprimir flex items-center justify-between gap-2 bg-alerta px-4 py-2 text-sm font-semibold text-black">
@@ -218,7 +169,7 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
         </div>
 
         {/* Menu de baixo (celular) */}
-        <nav className="nao-imprimir fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-linha bg-painel pb-[env(safe-area-inset-bottom)] md:hidden">
+        <nav style={estiloMenu(ctx.academia, !corPropria) as any} className="nao-imprimir fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-linha bg-painel pb-[env(safe-area-inset-bottom)] text-texto md:hidden">
           {principais.map((i) => (
             <Link key={i.href} href={i.href} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${ativo(i.href) ? "text-texto" : "text-suave"}`}>
               <span className="text-xl" aria-hidden>{i.icone}</span>{i.rotulo.split(" ")[0]}

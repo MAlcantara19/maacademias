@@ -4,6 +4,7 @@ import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { Avatar } from "@/components/Avatar";
 import { SeletorGraduacao } from "@/components/SeletorGraduacao";
+import { AcessoPronto, gerarConvite, type Acesso } from "@/components/AcessoPronto";
 
 // Equipe agrupada por pessoa: uma pessoa pode ser admin, professor ou os dois.
 // O admin edita dados, papéis (permissões) e modalidades.
@@ -12,6 +13,14 @@ export function Equipe({ linhas, mods, acad, recarregar }: { linhas: any[]; mods
   const sb = supabaseNavegador();
   const [edit, setEdit] = useState<any>(null);
   const [msg, setMsg] = useState("");
+  const [acesso, setAcesso] = useState<Acesso | null>(null);
+
+  // Quem ainda não tem login: link de convite para mandar no WhatsApp
+  async function convidar(p: any) {
+    const c = await gerarConvite(sb, p.perfil_id, acad);
+    if (c.erro) return setMsg(c.erro);
+    setAcesso({ nome: p.perfil?.nome || "", telefone: p.perfil?.telefone, academia: ctx.academia.nome, convite: c.codigo });
+  }
 
   // agrupa as linhas de "membros" por pessoa
   const pessoas = Object.values(linhas.reduce((acc: any, l: any) => {
@@ -90,6 +99,7 @@ export function Equipe({ linhas, mods, acad, recarregar }: { linhas: any[]; mods
   return (
     <div className="space-y-2">
       {msg && <p className="text-sm text-alerta">{msg}</p>}
+      {acesso && <AcessoPronto acesso={acesso} onFechar={() => setAcesso(null)} />}
       {pessoas.map((p) => {
         const ativo = Object.values(p.papeis).some((l: any) => l.ativo);
         const prof = p.papeis.professor;
@@ -105,7 +115,7 @@ export function Equipe({ linhas, mods, acad, recarregar }: { linhas: any[]; mods
                   {prof?.ativo && <span className="chip text-xs">🥋 professor</span>}
                   {!ativo && <span className="chip text-xs">desativado</span>}
                 </p>
-                <p className="truncate text-sm text-suave">{p.perfil?.email || "sem e-mail"}{p.perfil?.telefone ? ` · ${p.perfil.telefone}` : ""}</p>
+                <p className="truncate text-sm text-suave">{p.perfil?.email || "sem e-mail"}{p.perfil?.telefone ? ` · ${p.perfil.telefone}` : ""}{p.perfil && !p.perfil.user_id ? " · ainda sem login" : ""}</p>
                 {prof?.ativo && (prof.professores_modalidades || []).length > 0 && (
                   <p className="mt-1 text-xs text-suave">
                     {(prof.professores_modalidades || []).map((x: any) => mods.find((m) => m.id === x.modalidade_id)?.nome).filter(Boolean).join(" · ")}
@@ -114,7 +124,8 @@ export function Equipe({ linhas, mods, acad, recarregar }: { linhas: any[]; mods
                 )}
               </div>
               {ctx.admin && (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {ativo && p.perfil && !p.perfil.user_id && <button className="btn text-sm" onClick={() => convidar(p)}>🔗 Convite de acesso</button>}
                   <button className="btn-sec text-sm" onClick={() => (editando ? setEdit(null) : abrir(p))}>{editando ? "Fechar" : "✏️ Editar"}</button>
                   <button className="btn-sec text-sm" onClick={() => desativar(p)}>{ativo ? "Desativar" : "Reativar"}</button>
                 </div>
