@@ -4,6 +4,7 @@ import { RegistrarSW } from "@/components/RegistrarSW";
 import { RegistroErros } from "@/components/RegistroErros";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://maacademias.vercel.app"),
   title: "MA Academias",
   description: "Horários, chamada, ranking e campeonatos da sua academia de lutas.",
   manifest: "/manifest.webmanifest",

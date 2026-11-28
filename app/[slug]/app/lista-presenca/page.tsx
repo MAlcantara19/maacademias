@@ -26,6 +26,8 @@ export default function ListaPresenca() {
   const [comAula, setComAula] = useState<Set<string>>(new Set());
   const [pres, setPres] = useState<Set<string>>(new Set());
   const [dia, setDia] = useState("");
+  // prestação de contas (projeto social): coluna de assinatura e campos para o professor e a coordenação assinarem
+  const [assinatura, setAssinatura] = useState(ctx.academia.tipo === "projeto_social");
 
   useEffect(() => {
     sb.from("turmas").select("id, nome, professor_id, horarios(dia_semana)").eq("academia_id", ctx.academia.id).eq("ativa", true).order("nome")
@@ -95,6 +97,7 @@ export default function ListaPresenca() {
           ))}
         </div>
         {visao === "mes" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={emBranco} onChange={(e) => setEmBranco(e.target.checked)} /> Em branco (para o papel)</label>}
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={assinatura} onChange={(e) => setAssinatura(e.target.checked)} /> ✍️ Com assinatura</label>
       </div>
       <style>{`@media print { @page { size: A4 landscape; margin: 10mm; } .cor-impressa { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`}</style>
 
@@ -127,6 +130,7 @@ export default function ListaPresenca() {
                   </th>
                 ))}
                 {!emBranco && <th className="p-1 text-center">Presença</th>}
+                {assinatura && <th className="w-40 p-1 text-left">Assinatura</th>}
               </tr>
             </thead>
             <tbody>
@@ -148,6 +152,7 @@ export default function ListaPresenca() {
                       {veio}/{aulas} · {pct}%
                     </td>
                   )}
+                  {assinatura && <td className="border-b border-linha" />}
                 </tr>
               ))}
               {emBranco && Array.from({ length: 5 }).map((_, i) => (
@@ -156,7 +161,7 @@ export default function ListaPresenca() {
             </tbody>
           </table>
           {!alunos.length && <p className="p-3 text-suave">Nenhum aluno nesta turma.</p>}
-          <p className="mt-3 hidden text-sm print:block">Professor(a): ____________________________</p>
+          {assinatura ? <Assinaturas cidade={ctx.academia.cidade} /> : <p className="mt-3 hidden text-sm print:block">Professor(a): ____________________________</p>}
         </div>
       ) : (
         <div className="space-y-3">
@@ -185,15 +190,48 @@ export default function ListaPresenca() {
             return (
               <div className="imprimir-claro cor-impressa space-y-3 rounded-2xl bg-painel p-4">
                 <p className="font-bold">{turma?.nome} · {dataBR(dia)} · <span style={{ color: VERDE }}>{vieram.length} presentes</span> · <span style={{ color: VERMELHO }}>{faltaram.length} faltas</span></p>
+                {assinatura ? (
+                  <table className="w-full border-collapse text-sm">
+                    <thead><tr className="text-left"><th className="w-8 border-b border-linha p-1">Nº</th><th className="border-b border-linha p-1">Aluno</th><th className="w-24 border-b border-linha p-1 text-center">Presença</th><th className="w-56 border-b border-linha p-1">Assinatura</th></tr></thead>
+                    <tbody>
+                      {lista.map((al, i) => {
+                        const veio = situ(al, dia) === "veio";
+                        return (
+                          <tr key={al.membro_id}>
+                            <td className="numero border-b border-linha p-1.5">{i + 1}</td>
+                            <td className="border-b border-linha p-1.5 font-semibold">{al.nome}</td>
+                            <td className="border-b border-linha p-1.5 text-center font-bold" style={{ color: veio ? VERDE : VERMELHO }}>{veio ? "✓ Presente" : "✗ Falta"}</td>
+                            <td className="h-9 border-b border-linha" />
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div><p className="mb-2 font-semibold" style={{ color: VERDE }}>✅ Presentes</p><ul className="space-y-1.5">{vieram.map((al) => <Pessoa key={al.membro_id} al={al} cor={VERDE} sinal="✓" />)}</ul></div>
                   <div><p className="mb-2 font-semibold" style={{ color: VERMELHO }}>❌ Faltaram</p><ul className="space-y-1.5">{faltaram.map((al) => <Pessoa key={al.membro_id} al={al} cor={VERMELHO} sinal="✗" />)}</ul></div>
                 </div>
+                )}
+                {assinatura && <Assinaturas cidade={ctx.academia.cidade} data={dia} />}
               </div>
             );
           })()}
         </div>
       )}
+    </div>
+  );
+}
+
+// Rodapé para prestação de contas: local, data e assinaturas
+function Assinaturas({ cidade, data }: { cidade?: string; data?: string }) {
+  return (
+    <div className="mt-6 space-y-8 text-sm">
+      <p>{cidade || "________________"}, {data ? dataBR(data) : "____/____/______"}</p>
+      <div className="grid gap-10 sm:grid-cols-2">
+        <p className="border-t border-current pt-1 text-center">Professor(a) responsável</p>
+        <p className="border-t border-current pt-1 text-center">Coordenação / responsável pelo projeto</p>
+      </div>
     </div>
   );
 }

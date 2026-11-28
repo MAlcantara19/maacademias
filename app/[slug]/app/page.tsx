@@ -1,5 +1,6 @@
 "use client";
 import { PedidosSenha } from "@/components/NovaSenha";
+import { EscreverDepoimento } from "@/components/Depoimentos";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCtx } from "@/lib/contexto";
@@ -212,11 +213,23 @@ export default function Inicio() {
           )}
 
           {(() => {
-            // aula acontecendo agora (ou começando em até 30 min): atalho grande para a chamada
-            const agora = new Date().toTimeString().slice(0, 5);
-            const em30 = new Date(Date.now() + 30 * 60000).toTimeString().slice(0, 5);
-            const h = d.aulasHoje.find((x: any) => String(x.hora_inicio).slice(0, 5) <= em30 && String(x.hora_fim || "23:59").slice(0, 5) >= agora);
-            if (!h) return null;
+            // aula acontecendo agora (ou começando em até 60 min): atalho grande para a chamada.
+            // Professor vê só as turmas dele. Sem aula perto, mostra a próxima de hoje.
+            const agora = new Date().toLocaleTimeString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 5);
+            const em60 = new Date(Date.now() + 60 * 60000).toLocaleTimeString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 5);
+            const minhas = d.aulasHoje.filter((x: any) => ctx.admin || !ctx.professorId || x.turmas?.professor_id === ctx.professorId);
+            const lista = minhas.length ? minhas : d.aulasHoje;
+            const h = lista.find((x: any) => String(x.hora_inicio).slice(0, 5) <= em60 && String(x.hora_fim || "23:59").slice(0, 5) >= agora);
+            if (!h) {
+              const prox = lista.find((x: any) => String(x.hora_inicio).slice(0, 5) > agora);
+              return prox ? (
+                <Link href={`${base}/chamada?turma=${prox.turmas.id}&horario=${prox.id}`} className="flex items-center gap-3 rounded-2xl bg-painel p-3" style={{ borderLeft: `5px solid ${prox.turmas.modalidades?.cor || "var(--cor)"}` }}>
+                  <span className="text-2xl" aria-hidden>🕒</span>
+                  <span className="min-w-0 flex-1"><span className="block text-xs text-suave">Próxima aula hoje · {hora(prox.hora_inicio)}</span><b className="block truncate">{prox.turmas.nome}</b></span>
+                  <span className="text-sm text-suave">Abrir chamada ›</span>
+                </Link>
+              ) : null;
+            }
             const comecou = String(h.hora_inicio).slice(0, 5) <= agora;
             return (
               <Link href={`${base}/chamada?turma=${h.turmas.id}&horario=${h.id}`} className="flex items-center gap-4 rounded-2xl p-4 text-white shadow-lg" style={{ background: h.turmas.modalidades?.cor || "var(--cor)" }}>
@@ -315,6 +328,7 @@ export default function Inicio() {
           {ctx.academia.modulos?.campeonatos !== false && <ContagemCampeonato alunos={ctx.meusAlunos} base={base} />}
           {!ctx.vendoComo && ctx.meusAlunos.slice(0, 3).map((al) => <MetaPessoal key={al.id} aluno={al} base={base} />)}
           {liberado(ctx.academia, "fila_graduacao") && <ProximaFaixa membroIds={ctx.meusAlunos.map((m) => m.id)} />}
+          {!ctx.vendoComo && <EscreverDepoimento />}
           {(ctx.meusAlunos.length > 1 || (ctx.meusAlunos[0] && !ctx.meusAlunos[0].eu) ? d.porAluno || [] : d.proxima ? [d.proxima] : []).map((px: any) => {
             const al = ctx.meusAlunos.find((m) => m.id === px.membro_id);
             const deOutro = ctx.meusAlunos.length > 1 || !al?.eu;
@@ -414,7 +428,7 @@ export default function Inicio() {
                 {a.texto && <p className="text-sm text-suave">{a.texto}</p>}
                 {a.opcoes?.length > 0
                   ? <ResultadoEnquete avisoId={a.id} opcoes={a.opcoes} perfilId={ctx.vendoComo ? null : ctx.perfil?.id} equipe={ctx.equipe} />
-                  : ctx.equipe ? <LeituraAviso avisoId={a.id} /> : !ctx.vendoComo && <BotaoCiente avisoId={a.id} perfilId={ctx.perfil?.id} />}
+                  : ctx.equipe ? <LeituraAviso avisoId={a.id} titulo={a.titulo} /> : !ctx.vendoComo && <BotaoCiente avisoId={a.id} perfilId={ctx.perfil?.id} />}
               </li>
             ))}
           </ul>

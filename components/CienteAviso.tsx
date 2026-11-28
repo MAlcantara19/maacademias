@@ -26,7 +26,7 @@ export function BotaoCiente({ avisoId, perfilId }: { avisoId: string; perfilId?:
 }
 
 // Equipe: quantos deram ciente e quem falta
-export function LeituraAviso({ avisoId }: { avisoId: string }) {
+export function LeituraAviso({ avisoId, titulo }: { avisoId: string; titulo?: string }) {
   const [l, setL] = useState<any[] | null>(null);
   const [aberto, setAberto] = useState(false);
   useEffect(() => {
@@ -41,7 +41,24 @@ export function LeituraAviso({ avisoId }: { avisoId: string }) {
       {aberto && (
         <div className="mt-1 space-y-1 rounded-xl bg-painel2 p-2">
           {leram.length > 0 && <p><b>Leram:</b> {leram.map((x) => x.nome).join(", ")}</p>}
-          {faltam.length > 0 && <p className="text-suave"><b>Ainda não:</b> {faltam.map((x) => x.nome).join(", ")}</p>}
+          {faltam.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-suave"><b>Ainda não:</b></p>
+              <ul className="flex flex-wrap gap-1.5">
+                {faltam.map((x) => {
+                  const tel = String(x.telefone || "").replace(/\D/g, "");
+                  const quem = x.responsavel || String(x.nome || "").split(" ")[0];
+                  const texto = `Oi, ${quem}! Tem um recado da academia no app${titulo ? `: “${titulo}”` : ""}${x.responsavel ? ` (sobre ${String(x.nome || "").split(" ")[0]})` : ""}. Quando ler, toca em 👍 Ciente para a gente saber que você viu. Obrigado!`;
+                  return (
+                    <li key={x.perfil_id} className="chip gap-1.5">
+                      {x.nome}{x.responsavel ? <span className="text-suave"> · resp. {x.responsavel}</span> : null}
+                      {tel.length >= 10 && <a className="underline" target="_blank" href={`https://wa.me/${tel.length <= 11 ? "55" + tel : tel}?text=${encodeURIComponent(texto)}`}>💬 lembrar</a>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </div>

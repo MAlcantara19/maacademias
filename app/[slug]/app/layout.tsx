@@ -161,11 +161,11 @@ async function contextoSemAtualizacao(supabase: any, academiaId: string, userId:
   const depIds = (deps || []).map((d: any) => d.dependente_id);
   const [{ data: dm }, { data: vinc }] = await Promise.all([
     depIds.length ? supabase.from("membros").select("id, papel, perfil_id, perfis(nome, apelido, foto_url)").eq("academia_id", academiaId).in("perfil_id", depIds).eq("ativo", true) : Promise.resolve({ data: [] }),
-    supabase.from("membros").select("academias(id, slug, nome)").in("perfil_id", [pid, ...depIds]).eq("ativo", true),
+    supabase.from("membros").select("academias(id, slug, nome, logo_url, cores)").in("perfil_id", [pid, ...depIds]).eq("ativo", true),
   ]);
   return {
     perfil, master: !!master, meus: meus || [], nao_lidas: count || 0,
     dependentes: (dm || []).map((d: any) => ({ id: d.id, papel: d.papel, perfil_id: d.perfil_id, nome: d.perfis?.nome, apelido: d.perfis?.apelido, foto_url: d.perfis?.foto_url })),
-    outras: Array.from(new Map((vinc || []).filter((v: any) => v.academias && v.academias.id !== academiaId).map((v: any) => [v.academias.slug, { slug: v.academias.slug, nome: v.academias.nome }])).values()),
+    outras: Array.from(new Map((vinc || []).filter((v: any) => v.academias && v.academias.id !== academiaId).map((v: any) => [v.academias.slug, { slug: v.academias.slug, nome: v.academias.nome, logo: v.academias.logo_url, cor: v.academias.cores?.primaria }])).values()),
   };
 }

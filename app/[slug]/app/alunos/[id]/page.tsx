@@ -15,6 +15,7 @@ import { Barra } from "@/components/Grafico";
 import { ComparaPeso } from "@/components/ComparaPeso";
 import { CategoriaPeso } from "@/components/CategoriaPeso";
 import { Uniformes } from "@/components/Uniformes";
+import { LinhaDoTempo } from "@/components/LinhaDoTempo";
 import { ProximaFaixa } from "@/components/FilaGraduacao";
 import { CadastroRosto } from "@/components/CadastroRosto";
 import { MeusCampeonatos } from "@/components/MeusCampeonatos";
@@ -182,12 +183,21 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
     setAcesso({ nome: a.nome, telefone: x.perfil?.telefone || a.whatsapp, academia: ctx.academia.nome, email: j.email, senha: j.senha, convite: conv.codigo });
     carregar();
   }
-  // Sem e-mail (comum em projeto social): convite por link, entra com o Google
+  // Sem e-mail (comum em projeto social): convite por link, entra com o Google.
+  // Criança: o convite vai para o responsável (ele entra e vê o filho).
   async function convidar() {
     setMsg("");
-    const c = await gerarConvite(sb, a.perfil_id, ctx.academia.id);
-    if (c.erro) return setMsg(c.erro);
-    setAcesso({ nome: a.nome, telefone: x.perfil?.telefone || a.whatsapp, academia: ctx.academia.nome, convite: c.codigo });
+    const nasc = x.perfil?.nascimento;
+    const menorDeIdade = nasc ? (Date.now() - new Date(nasc + "T12:00:00").getTime()) / 31557600000 < 18 : false;
+    const { data: resps } = await sb.from("responsaveis").select("principal, perfis!responsavel_id(id, nome, telefone, user_id)").eq("dependente_id", a.perfil_id);
+    const semLogin = (resps || []).map((r: any) => ({ ...r.perfis, principal: r.principal })).filter((r: any) => r?.id && !r.user_id)
+      .sort((p1: any, p2: any) => Number(!!p2.principal) - Number(!!p1.principal));
+    const alvo = (menorDeIdade || !(resps || []).length ? semLogin[0] : null) || null;
+    if (menorDeIdade && !alvo && (resps || []).some((r: any) => r.perfis?.user_id)) return setMsg("O responsável já tem login: é só ele entrar no app.");
+    const quem = alvo ? { id: alvo.id, nome: alvo.nome, telefone: alvo.telefone } : { id: a.perfil_id, nome: a.nome, telefone: x.perfil?.telefone || a.whatsapp };
+    const c = await gerarConvite(sb, quem.id, ctx.academia.id);
+    if (c.erro) return setMsg(c.erro.includes("permissão") && alvo ? "Rode o ATUALIZAR-35.sql para convidar o responsável." : c.erro);
+    setAcesso({ nome: quem.nome, telefone: quem.telefone, academia: ctx.academia.nome, convite: c.codigo });
   }
 
   // Tempo de academia: "8 meses", "1 ano e 3 meses"
@@ -285,6 +295,11 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
         </Bloco>
       )}
 
+      {/* Linha do tempo: presença, peso, faixas e campeonatos num gráfico só */}
+      <Bloco titulo="📈 Linha do tempo">
+        <LinhaDoTempo membroId={id} entrou={a.aluno_desde} medidas={x.medidas || []} graduacoes={x.graduacoes || []} />
+      </Bloco>
+
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Frequência */}
         <Bloco titulo="Frequência">
@@ -373,7 +388,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
         {(ctx.equipe || meu) && (
           <details className="rounded-2xl bg-painel p-4" >
             <summary className="cursor-pointer text-xl font-bold">⚕️ Ficha de saúde</summary>
-            <div className="mt-3"><FichaSaude perfilId={a.perfil_id} podeEditar={podeEditar} onSalvo={carregar} /></div>
+            <div className="mt-3"><FichaSaude perfilId={a.perfil_id} podeEditar={podeEditar} onSalvo={carregar} academiaId={ctx.academia.id} /></div>
           </details>
         )}
 

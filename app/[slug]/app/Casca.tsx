@@ -20,6 +20,7 @@ import { BarraPiloto, ContasDoAparelho, EscolhaFamilia, useGuardaConta } from "@
 import { removerConta } from "@/lib/contasSalvas";
 import { BuscaRapida } from "@/components/BuscaRapida";
 import { AvisoTeste } from "@/components/AvisoTeste";
+import { TrocarAcademia } from "@/components/TrocarAcademia";
 import { emGrupos, montarMenu } from "@/lib/menu";
 import { estiloConteudo, estiloMenu, modoDoFundo } from "@/lib/coresTema";
 
@@ -101,14 +102,8 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
         {!ctx.equipe && <BotaoWhats numero={ctx.academia.whatsapp} acima texto={`Oi! Sou aluno(a) da ${ctx.academia.nome}.`} rotulo={`Falar com a ${ctx.academia.nome}`} />}
         {/* Lateral (computador) */}
         <aside style={estiloMenu(ctx.academia, !corPropria) as any} className="nao-imprimir sticky top-0 hidden h-dvh w-60 shrink-0 lg:w-64 flex-col border-r border-linha bg-painel p-4 text-texto md:flex">
-          <Link href={`/${ctx.academia.slug}`} className="titulo text-2xl font-extrabold">{ctx.academia.nome}</Link>
+          <TrocarAcademia atual={{ ...ctx.academia, cor }} outras={outras} base={base} />
           <FaixaTopo academia={ctx.academia} cor={cor} altura={6} className="mb-3 mt-2" />
-          {outras.length > 0 && (
-            <select className="campo mb-3 py-1.5 text-sm" value="" onChange={(e) => e.target.value && router.push(`/${e.target.value}/app`)} aria-label="Trocar de academia">
-              <option value="">↔ Trocar de academia</option>
-              {outras.map((a: any) => <option key={a.slug} value={a.slug}>{a.nome}</option>)}
-            </select>
-          )}
           <nav className="flex-1 space-y-1 overflow-y-auto">
             {emGrupos(itens).map((gr) => (
               <div key={gr.nome || "topo"} className={gr.nome ? "pt-2" : ""}>
@@ -140,7 +135,7 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
         {/* Topo (celular) */}
         <div className="flex-1">
           <header className="nao-imprimir sticky top-0 z-20 flex items-center justify-between border-b border-linha bg-fundo/95 px-4 pb-3 pt-[max(.75rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
-            <Link href={base} className="titulo truncate text-xl font-extrabold">{ctx.academia.nome}</Link>
+            <TrocarAcademia atual={{ ...ctx.academia, cor }} outras={outras} base={base} className="flex-1" />
             <span className="flex items-center gap-1">
             {ctx.equipe && <BuscaRapida academiaId={ctx.academia.id} base={base} telas={todasTelas} className="p-1 text-xl" />}
             <Link href={`${base}/notificacoes`} className="relative p-1 text-xl" aria-label="Notificações">

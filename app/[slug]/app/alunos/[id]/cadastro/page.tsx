@@ -106,7 +106,7 @@ export default function CadastroCompleto({ params }: { params: Promise<{ slug: s
       <DadosPessoais p={p} setP={setP} grad={grad} recarregar={carregar} />
       {menor && <Responsavel aluno={p} resp={resp} recarregar={carregar} ok={!pend.some((x) => ["Responsável legal", "CPF do responsável", "WhatsApp do responsável"].includes(x))} />}
       <Etapa n={menor ? 3 : 2} titulo="Ficha de saúde" ok={!tem("saúde") && !tem("emergência")}>
-        <FichaSaude perfilId={p.id} podeEditar={pode} onSalvo={carregar} />
+        <FichaSaude perfilId={p.id} podeEditar={pode} onSalvo={carregar} academiaId={ctx.academia.id} />
       </Etapa>
       <Termos aluno={p} menor={menor} resp={resp} ass={ass} recarregar={carregar} n={menor ? 4 : 3} ok={!tem("termo")} />
       <Documentos aluno={p} menor={menor} resp={resp} docs={docs} recarregar={carregar} n={menor ? 5 : 4} ok={!tem("document") && !tem("certid") && !tem("guarda")} />

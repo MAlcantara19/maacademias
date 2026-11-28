@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { buscarAcademia, corDa, modulo } from "@/lib/academia";
-import { Faixa } from "@/components/Faixa";
+import { FaixaTopo } from "@/components/FaixaTopo";
 import { FormCadastro } from "./FormCadastro";
 
 export default async function Cadastro({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ indicado?: string; nome?: string; tel?: string; nasc?: string; resp?: string; email?: string }> }) {
@@ -21,7 +21,7 @@ export default async function Cadastro({ params, searchParams }: { params: Promi
     <main style={{ ["--cor" as any]: corDa(academia) }} className="mx-auto max-w-2xl px-4 sm:px-5 pb-16 pt-[max(1.5rem,env(safe-area-inset-top))]">
       <h1 className="text-4xl font-extrabold sm:text-5xl">Pré-matrícula</h1>
       <p className="mt-1 text-lg text-suave">{academia.nome}</p>
-      <Faixa graus={2} altura={10} className="my-5" />
+      <FaixaTopo academia={academia} altura={10} className="my-5" />
       <FormCadastro inicial={{ nome, tel, nasc: nasc && /^\d{4}-\d{2}-\d{2}$/.test(nasc) ? nasc : undefined, resp, email }} academia={{ id: academia.id, nome: academia.nome, termos_cadastro: academia.termos_cadastro }} slug={slug} indicadoPor={indicado && /^[0-9a-f-]{36}$/.test(indicado) ? indicado : null} modalidades={modalidades || []} turmas={(turmas || []).map((t: any) => ({ ...t, lotada: lotadas.has(t.id) }))} />
     </main>
     </div>

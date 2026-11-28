@@ -10,7 +10,7 @@ const SIM_NAO: [string, string][] = [
   ["convulsao", "Histórico de convulsão / epilepsia"], ["ortopedico", "Problema ortopédico (coluna, joelho…)"],
 ];
 
-export function FichaSaude({ perfilId, podeEditar, onSalvo }: { perfilId: string; podeEditar: boolean; onSalvo?: () => void }) {
+export function FichaSaude({ perfilId, podeEditar, onSalvo, academiaId }: { perfilId: string; podeEditar: boolean; onSalvo?: () => void; academiaId?: string }) {
   const sb = supabaseNavegador();
   const [ficha, setFicha] = useState<any>(undefined);
   const [emerg, setEmerg] = useState<any>({});
@@ -24,6 +24,8 @@ export function FichaSaude({ perfilId, podeEditar, onSalvo }: { perfilId: string
       sb.from("perfis").select("contato_emergencia_nome, contato_emergencia_tel").eq("id", perfilId).maybeSingle(),
     ]);
     setFicha(f || null); setS(f?.dados || {}); setEmerg(p || {});
+    // dado sensível: fica registrado quando outra pessoa (a equipe) abre (o banco ignora a própria pessoa)
+    if (f && academiaId) sb.rpc("registrar_acesso", { p_academia: academiaId, p_perfil: perfilId, p_oque: "ficha de saúde" }).then(() => {}, () => {});
   }
   useEffect(() => { carregar(); }, [perfilId]); // eslint-disable-line
   const muda = (k: string, v: any) => setS((x: any) => ({ ...x, [k]: v }));

@@ -11,6 +11,9 @@ import { QR } from "@/components/QR";
 import { Despesas } from "./Despesas";
 import { Repasses } from "./Repasses";
 import { PixEPlanos } from "./PixEPlanos";
+import { CobrarEmLote } from "./CobrarEmLote";
+import { PixAutomatico } from "@/components/PixAutomatico";
+import { RelatorioProfessor } from "./RelatorioProfessor";
 
 const FORMAS: Record<string, string> = { pix: "Pix", cartao: "Cartão", dinheiro: "Dinheiro", outro: "Outro" };
 type Pix = { chave: string; nome: string; cidade: string } | null;
@@ -44,6 +47,9 @@ export default function Mensalidades() {
   const [msg, setMsg] = useState("");
   const [pagar, setPagar] = useState<any>(null);        // aluno: painel do Pix / "já paguei"
   const [pixDe, setPixDe] = useState<Record<string, Pix>>({}); // por mensalidade
+  const [lote, setLote] = useState(false);
+  const [pixAuto, setPixAuto] = useState(false); // Mercado Pago da academia ligado
+  useEffect(() => { sb.rpc("pix_automatico_ativo", { p_academia: a.id }).then(({ data }: any) => setPixAuto(!!data?.ativo), () => {}); }, []); // eslint-disable-line
 
   // Junta nome e telefone do aluno (as visões de cobrança não trazem isso)
   async function comNomes(linhas: any[]) {
@@ -229,6 +235,13 @@ export default function Mensalidades() {
     setPagar(null); carregar();
   }
 
+  // Mensagem de cobrança de um devedor (todos os meses em aberto numa mensagem só)
+  function textoCobranca(d: any) {
+    const nome = d.membro?.perfis?.apelido || d.membro?.perfis?.nome;
+    const unico = new Set(d.meses.map((c: any) => pixDe[c.id]?.chave || "")).size === 1;
+    return `Oi, ${primeiroNome(nome)}! Tudo bem? Consta em aberto: ${d.meses.map((c: any) => `${MESES[Number(c.competencia.slice(5, 7)) - 1]}${c.descricao ? ` (${c.descricao})` : ""}, venc. ${dataBR(c.vencimento)}`).join("; ")}. Total atualizado: ${dinheiro(d.total)}.${unico ? pixTexto(d.meses[0], Number(d.total), "DEB" + String(d.membro_id).slice(0, 8)) : ""}\n\nTambém dá para pagar pelo app. Qualquer coisa, me chama! 🥋`;
+  }
+
   const titulo = (c: any) => [c.descricao || nomeMod(c.modalidade_id), porProf && c.recebedor_id ? `prof. ${c.recebedor_nome?.split(" ")[0] || nomeEquipe(c.recebedor_id)}` : ""].filter(Boolean).join(" · ");
 
   // ---------- Visão do aluno ----------
@@ -245,7 +258,8 @@ export default function Mensalidades() {
             <section className="space-y-3 rounded-2xl bg-painel p-5">
               <h2 className="text-center text-2xl font-bold">{dinheiro(valor)} · {MESES[Number(pagar.c.competencia.slice(5, 7)) - 1]}</h2>
               {titulo(pagar.c) && <p className="text-center text-sm text-suave">{titulo(pagar.c)}</p>}
-              {cod && (
+              {pixAuto && !pagar.c.recebedor_id && <PixAutomatico cobranca={pagar.c} onPago={() => { setPagar(null); carregar(); }} />}
+              {cod && !(pixAuto && !pagar.c.recebedor_id) && (
                 <div className="flex flex-col items-center gap-2 text-center">
                   <QR texto={cod} tamanho={210} />
                   <p className="text-sm text-suave">Pix para <b>{p?.nome}</b>. Abra o app do banco e escaneie, ou copie o código:</p>
@@ -290,7 +304,7 @@ export default function Mensalidades() {
                       <span className={`chip ${s === "atrasada" ? "border-erro text-erro" : ""}`}>{s === "atrasada" ? "Atrasada" : s === "isenta" ? "Isenta" : "Em aberto"}</span>
                       {s !== "isenta" && (c.informado_em || c.comprovante_url
                         ? <span className="text-right text-xs text-suave">💬 Você avisou{c.informado_em ? ` (pago ${dataBR(c.informado_em).slice(0, 5)})` : ""}<br />aguardando confirmar</span>
-                        : <button className="btn text-sm" onClick={() => setPagar({ c })}>{pixDe[c.id] ? "Pagar / já paguei" : "Já paguei"}</button>)}
+                        : <button className="btn text-sm" onClick={() => setPagar({ c })}>{pixDe[c.id] || (pixAuto && !c.recebedor_id) ? "Pagar / já paguei" : "Já paguei"}</button>)}
                     </div>
                   )}
               </li>
@@ -306,7 +320,7 @@ export default function Mensalidades() {
   const lista = doMes.filter((c) => filtro === "todas" || situacao(c) === filtro);
   const avisaram = doMes.filter((c) => c.status === "aberta" && (c.informado_em || c.comprovante_url));
   const nomeGrupo = (id: string) => (!id ? "Academia" : id === eu ? "Minhas" : `Prof. ${nomeEquipe(id)}`);
-  const abas = [["mes", "📅 Mês"], ...(cuidoDeMensalidades ? [["pix", "💠 Pix e planos"]] : []), ...(porProf ? [["repasses", "💸 Repasses"]] : [])];
+  const abas = [["mes", "📅 Mês"], ...(cuidoDeMensalidades ? [["pix", "💠 Pix e planos"]] : []), ...(porProf ? [["repasses", "💸 Repasses"], ["relatorio", "📊 Relatório"]] : [])];
   const irAba = (k: string) => router.replace(`${base}/mensalidades${k === "mes" ? "" : `?aba=${k}`}`, { scroll: false });
 
   return (
@@ -333,6 +347,7 @@ export default function Mensalidades() {
 
       {aba === "pix" && cuidoDeMensalidades && <PixEPlanos mods={mods} planos={planos} equipe={equipe} onMudou={carregar} />}
       {aba === "repasses" && porProf && <Repasses equipe={equipe} />}
+      {aba === "relatorio" && porProf && <RelatorioProfessor equipe={equipe} />}
 
       {aba === "mes" && <>
       {reciboZap && (
@@ -464,7 +479,11 @@ export default function Mensalidades() {
       {/* Devedores (todos os meses) */}
       {devedores.length > 0 && (
         <section className="rounded-2xl bg-painel p-4">
-          <h2 className="mb-1 text-2xl font-bold">Em atraso ({devedores.length})</h2>
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-2xl font-bold">Em atraso ({devedores.length})</h2>
+            <button className="btn text-sm" onClick={() => setLote(true)}>📣 Cobrar todos</button>
+          </div>
+          {lote && <div className="mb-3"><CobrarEmLote onFechar={() => setLote(false)} itens={devedores.map((d) => ({ id: d.membro_id, nome: d.membro?.perfis?.apelido || d.membro?.perfis?.nome || "Aluno", telefone: d.membro?.perfis?.telefone, texto: textoCobranca(d), total: d.total }))} /></div>}
           <p className="mb-3 text-sm text-suave">
             Total com multa e juros: <b className="text-erro">{dinheiro(devedores.reduce((s, d) => s + d.total, 0))}</b>
             {" "}(sem acréscimos: {dinheiro(devedores.reduce((s, d) => s + d.original, 0))})
@@ -472,8 +491,7 @@ export default function Mensalidades() {
           <ul className="space-y-2">
             {devedores.map((d) => {
               const nome = d.membro?.perfis?.apelido || d.membro?.perfis?.nome;
-              const unico = new Set(d.meses.map((c: any) => pixDe[c.id]?.chave || "")).size === 1;
-              const z = whatsapp(d.membro?.perfis?.telefone, `Oi, ${primeiroNome(nome)}! Tudo bem? Consta em aberto: ${d.meses.map((c: any) => `${MESES[Number(c.competencia.slice(5, 7)) - 1]}${c.descricao ? ` (${c.descricao})` : ""}, venc. ${dataBR(c.vencimento)}`).join("; ")}. Total atualizado: ${dinheiro(d.total)}.${unico ? pixTexto(d.meses[0], Number(d.total), "DEB" + String(d.membro_id).slice(0, 8)) : ""}\n\nTambém dá para pagar pelo app. Qualquer coisa, me chama! 🥋`);
+              const z = whatsapp(d.membro?.perfis?.telefone, textoCobranca(d));
               return (
                 <li key={d.membro_id} className="flex flex-wrap items-center gap-3 rounded-xl bg-painel2 p-3">
                   <div className="min-w-0 flex-1">

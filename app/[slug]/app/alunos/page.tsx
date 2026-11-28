@@ -15,6 +15,7 @@ import { LegendaSelos } from "@/components/LegendaSelos";
 import { ImportarAlunos } from "./ImportarAlunos";
 import { Solicitacoes } from "./Solicitacoes";
 import { TrazerAlunos } from "./TrazerAlunos";
+import { ConvitesEmMassa } from "./ConvitesEmMassa";
 import { ContatosComProblema, NuncaEntraram } from "@/components/NovaSenha";
 
 const ORDENS: Record<string, string> = {
@@ -38,6 +39,7 @@ function Lista() {
   const [novo, setNovo] = useState(false);
   const [importar, setImportar] = useState(false);
   const [trazer, setTrazer] = useState(false);
+  const [convites, setConvites] = useState(false);
 
   async function carregar() {
     const { data } = await sb.from("painel_alunos").select("*").eq("academia_id", ctx.academia.id);
@@ -86,6 +88,7 @@ function Lista() {
           <button className="btn-sec" onClick={() => setTrazer(true)}>Trazer de outra academia</button>
           <button className="btn" onClick={() => setNovo(true)}>Cadastrar aluno</button>
           <button className="btn-sec" onClick={() => setImportar(true)}>📥 Importar planilha</button>
+          <button className="btn-sec" onClick={() => setConvites(true)}>🔗 Convites em massa</button>
           <Link className="btn-sec" href={`${base}/exame-lote`}>🎓 Exame em lote</Link>
           {liberado(ctx.academia, "uniformes") && <Link className="btn-sec" href={`${base}/alunos/tamanhos`}>📏 Tamanhos e pedidos</Link>}
         </div>
@@ -96,6 +99,7 @@ function Lista() {
         <ContatosComProblema academiaId={ctx.academia.id} base={base} />
         <NuncaEntraram academiaId={ctx.academia.id} />
       </div>
+      {convites && <ConvitesEmMassa onFechar={() => setConvites(false)} />}
       {novo && <NovoAluno onFechar={() => { setNovo(false); carregar(); }} />}
       {importar && <ImportarAlunos onFechar={() => { setImportar(false); carregar(); }} />}
       {trazer && <TrazerAlunos jaAqui={todos.map((a) => a.perfil_id)} onFechar={() => { setTrazer(false); carregar(); }} />}

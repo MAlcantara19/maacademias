@@ -10,7 +10,7 @@ export const GRUPOS = ["Tatame", "Alunos", "Dinheiro", "Competição", "Academia
 
 // Pouco usados: começam escondidos (dá para mostrar no editor do menu)
 export const OCULTOS_PADRAO: Record<"equipe" | "aluno", string[]> = {
-  equipe: ["qrcodes", "lista-presenca", "telao", "totem", "cronometro", "recordes"],
+  equipe: ["qrcodes", "lista-presenca", "telao", "totem", "cronometro", "recordes", "exame-lote"],
   aluno: [],
 };
 
@@ -25,6 +25,7 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "tecnicas", href: `${base}/tecnicas`, rotulo: "Técnicas e exames", icone: "🥋", g: "Tatame" },
         { id: "estudar", href: `${base}/estudar`, rotulo: "Estudar", icone: "🧠", g: "Tatame" },
         { id: "particulares", href: `${base}/particulares`, rotulo: "Aulas particulares", icone: "🗓️", g: "Tatame" },
+        { id: "exame-lote", href: `${base}/exame-lote`, rotulo: "Exame de faixa em lote", icone: "🎓", g: "Tatame" },
         { id: "lista-presenca", href: `${base}/lista-presenca`, rotulo: "Lista de presença", icone: "🧾", g: "Tatame" },
         { id: "qrcodes", href: `${base}/qrcodes`, rotulo: "QR Codes", icone: "📱", g: "Tatame" },
         { id: "cronometro", href: `${base}/cronometro`, rotulo: "Cronômetro", icone: "⏱️", g: "Tatame" },
@@ -35,6 +36,7 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "pendencias", href: `${base}/pendencias`, rotulo: "Pendências", icone: "📌", g: "Alunos" },
         { id: "avisos", href: `${base}/avisos`, rotulo: "Avisos", icone: "📣", g: "Alunos" },
         { id: "notificacoes", href: `${base}/notificacoes`, rotulo: "Notificações", icone: "🔔", g: "Alunos" },
+        { id: "aniversarios", href: `${base}/aniversarios`, rotulo: "Aniversariantes", icone: "🎂", g: "Alunos" },
         { id: "mensalidades", href: `${base}/mensalidades`, rotulo: "Mensalidades", icone: "💳", m: "mensalidades", g: "Dinheiro" },
         ...(repasses ? [{ id: "repasses", href: `${base}/mensalidades?aba=repasses`, rotulo: "Repasses", icone: "💸", m: "mensalidades", g: "Dinheiro" }] : []),
         { id: "relatorio", href: `${base}/relatorio`, rotulo: "Relatório do mês", icone: "📊", g: "Dinheiro" },

@@ -7,6 +7,7 @@ import { buscarAcademia, corDa, modulo } from "@/lib/academia";
 import { DIAS_CURTOS, DIAS, hora, whatsapp, dataHoraBR } from "@/lib/util";
 import { FaixaTopo } from "@/components/FaixaTopo";
 import { estiloConteudo, modoDoFundo } from "@/lib/coresTema";
+import { fotosPublicas } from "@/lib/galeriaPublica";
 import { Avatar } from "@/components/Avatar";
 import { FormExperimental } from "./FormExperimental";
 import { BotaoWhats } from "@/components/BotaoWhats";
@@ -16,7 +17,24 @@ import { efeitoDaTemporada } from "@/lib/efeitos";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const a = await buscarAcademia(slug);
-  return { title: a ? `${a.nome} — horários e aula experimental` : "Academia", description: a?.slogan || undefined };
+  if (!a) return { title: "Academia" };
+  // "Judô e Jiu-jitsu em Três Rios — ATS Team": ajuda a aparecer no Google
+  let artes = "";
+  try {
+    const sb = await supabaseServidor();
+    const { data } = await sb.from("modalidades").select("nome").eq("academia_id", a.id).eq("ativa", true).order("ordem").limit(4);
+    const n = (data || []).map((m: any) => m.nome);
+    artes = n.length > 1 ? `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}` : n[0] || "";
+  } catch { /* */ }
+  const cidade = String(a.cidade || "").split(/[-,]/)[0].trim();
+  const titulo = `${artes ? `${artes}${cidade ? ` em ${cidade}` : ""} — ` : ""}${a.nome}`;
+  const desc = String(a.slogan || a.sobre || `Horários, professores e aula experimental da ${a.nome}${cidade ? ` em ${cidade}` : ""}.`).slice(0, 160);
+  return {
+    title: titulo, description: desc,
+    alternates: { canonical: `/${slug}` },
+    openGraph: { title: titulo, description: desc, type: "website", locale: "pt_BR", siteName: a.nome },
+    twitter: { card: "summary_large_image", title: titulo, description: desc },
+  };
 }
 
 // Se algo der errado ao montar a página, mostra uma versão simples (nome, WhatsApp)
@@ -63,7 +81,7 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
   const supabase = await supabaseServidor();
   const cor = corDa(academia);
 
-  const [{ data: modalidades }, { data: turmas }, { data: professores }, { data: eventos }, { data: avisos }, { data: propagandas }] =
+  const [{ data: modalidades }, { data: turmas }, { data: professores }, { data: eventos }, { data: avisos }, { data: propagandas }, { data: depoimentos }, galeria] =
     await Promise.all([
       supabase.from("modalidades").select("*").eq("academia_id", academia.id).eq("ativa", true).order("ordem"),
       supabase.from("turmas").select("id, nome, publico, modalidade_id, horarios(*)").eq("academia_id", academia.id).eq("ativa", true),
@@ -74,6 +92,9 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
       modulo(academia, "propaganda")
         ? supabase.from("propagandas").select("*").eq("academia_id", academia.id).eq("ativa", true).order("ordem")
         : Promise.resolve({ data: [] as any[] }),
+      supabase.from("depoimentos").select("nome, texto, nota").eq("academia_id", academia.id).eq("aprovado", true).order("criado_em", { ascending: false }).limit(6)
+        .then((r: any) => (r.error ? { data: [] as any[] } : r)),
+      fotosPublicas(academia.id),
     ]);
 
   const corMod = new Map((modalidades || []).map((m: any) => [m.id, m.cor || cor]));
@@ -243,7 +264,7 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
                   <div key={p.membro_id + p.modalidade_id} className="flex items-center gap-4 rounded-2xl bg-painel p-4">
                     <Avatar foto={p.foto_url} nome={p.nome} cor="#111111" grau={0} tamanho={56} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-lg font-semibold">{p.nome}</p>
+                      <Link href={`/${slug}/professor/${p.membro_id}`} className="text-lg font-semibold underline-offset-4 hover:underline">{p.nome} ›</Link>
                       <p className="text-sm text-suave">{nomeMod.get(p.modalidade_id)}{p.graduacao ? ` · ${p.graduacao}` : ""}</p>
                       {p.bio && <p className="mt-1 text-sm">{p.bio}</p>}
                     </div>
@@ -251,6 +272,37 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
                   </div>
                 );
               })}
+            </div>
+          </section>
+        )}
+
+        {/* Galeria (fotos do feed escolhidas pela equipe) */}
+        {galeria.length > 0 && (
+          <section>
+            <h2 className="text-4xl font-extrabold">Galeria</h2>
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              {galeria.map((g, i) => (
+                <a key={i} href={g.grande} target="_blank" className="group relative block overflow-hidden rounded-xl">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={g.url} alt={g.legenda || `Foto do treino ${i + 1}`} loading="lazy" className="aspect-square w-full object-cover transition group-hover:scale-105" />
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Depoimentos (aprovados pelo admin) */}
+        {(depoimentos || []).length > 0 && (
+          <section>
+            <h2 className="text-4xl font-extrabold">O que dizem os alunos</h2>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {(depoimentos || []).map((d: any, i: number) => (
+                <figure key={i} className="rounded-2xl bg-painel p-4">
+                  <p className="text-lg" aria-label={`${d.nota || 5} de 5`}>{"⭐".repeat(Math.max(1, Math.min(5, d.nota || 5)))}</p>
+                  <blockquote className="mt-2 leading-relaxed">“{d.texto}”</blockquote>
+                  <figcaption className="mt-2 text-sm font-semibold text-suave">— {d.nome}</figcaption>
+                </figure>
+              ))}
             </div>
           </section>
         )}
@@ -327,6 +379,14 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
           <Link href="/" className="underline">Feito com MA Academias</Link>
         </div>
       </footer>
+
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        "@context": "https://schema.org", "@type": "SportsActivityLocation", name: academia.nome, description: academia.slogan || undefined,
+        url: `https://maacademias.vercel.app/${slug}`, image: academia.logo_url || undefined, telephone: academia.whatsapp || undefined,
+        address: academia.endereco || academia.cidade ? { "@type": "PostalAddress", streetAddress: academia.endereco || undefined, addressLocality: academia.cidade || undefined, addressCountry: "BR" } : undefined,
+        geo: academia.latitude != null && academia.longitude != null ? { "@type": "GeoCoordinates", latitude: academia.latitude, longitude: academia.longitude } : undefined,
+        sport: (modalidades || []).map((m: any) => m.nome),
+      }) }} />
 
       <EfeitosTela tipo={(academia.tema?.efeito_temporada && efeitoDaTemporada()) || academia.tema?.efeito || "nenhum"} logo={academia.logo_url} />
       <BotaoWhats numero={academia.whatsapp} acima={modulo(academia, "aula_experimental")} texto={`Olá! Vi o site da ${academia.nome} e quero saber mais.`} rotulo={`Falar com a ${academia.nome}`} />

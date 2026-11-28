@@ -310,6 +310,16 @@ O `piloto-academias.sql` pode ser rodado de novo a qualquer momento: ele recria 
 10. **Dependabot:** o arquivo `.github/dependabot.yml` já está no projeto. No GitHub, ative em Settings → Code security: “Dependabot alerts” e “Dependabot security updates”.
 
 
+## Atualização 38 (20 melhorias)
+
+1. Rode `supabase/ATUALIZAR-35.sql` (precisa da 34).
+2. **Acesso**: pré-matrícula com "Preencher com o Google" (`FormCadastro`); convite também para o **responsável** (`perfil_da_academia`, ficha do aluno → criança convida o responsável); **convites em massa** (Alunos → 🔗 Convites em massa); **trocar de academia** no topo com logo (`TrocarAcademia`, `contexto_app` traz logo/cor).
+3. **Tatame**: atalho da aula de agora (até 60 min antes) e "próxima aula hoje" no Início; **plano de aula** com modelos prontos, ↑ para ordenar blocos e **📅 Repetir** nas próximas semanas; **banco de treinos e jogos** (`treinos_banco`, 31 prontos + os da academia; também dentro do plano: "Do banco"); exame de faixa em lote no menu; **lista de presença ✍️ com assinatura** (mês e por aula, com rodapé para professor e coordenação).
+4. **Dinheiro**: **Pix automático** pelo Mercado Pago da academia (`pix_integracoes`, `/api/pix/criar|status|webhook`; Personalizar → Mensalidades → ⚡); **📣 Cobrar todos** os atrasados (pelo WhatsApp do sistema com a Z-API, ou um por um); aba **📊 Relatório** do professor (ano, repasses, quem deve).
+5. **Famílias**: **📈 Linha do tempo** na ficha; avisos: modelo "Recado aos pais" e **💬 lembrar** quem não deu ciente (`leitura_aviso` traz o WhatsApp do responsável); **🎂 Aniversariantes** do mês (`/aniversarios`) com cartão para baixar ou postar no feed.
+6. **Página e divulgação**: **galeria** (Feed → 🌐 pôr na página; `posts.publico`, links assinados no servidor), **depoimentos** (o aluno escreve no Início, o admin aprova em Personalizar → Perfil), **página do professor** (`/[slug]/professor/[id]`), **SEO** (título "Judô em Três Rios — Academia", imagem de prévia `opengraph-image`, dados estruturados, `sitemap.xml` e `robots.txt`).
+7. **Velocidade e segurança**: gerar imagem só carrega a biblioteca na hora; **backup automático toda segunda** guardado no Supabase (espaço `backups`, 8 semanas; Personalizar → Contrato e backup) e por e-mail na 1ª semana do mês; **registro de quem abriu a ficha de saúde** (`acessos_sensiveis`).
+
 ## Atualização 37 (teste grátis de 14 dias)
 
 1. Rode `supabase/ATUALIZAR-34.sql` (precisa da 33).

@@ -3,7 +3,6 @@ import { ColarImagem } from "@/components/ColarImagem";
 import { SeletorFoto } from "@/components/RecortarFoto";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { toPng } from "html-to-image";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { abrirAnexo, dataBR, hojeISO } from "@/lib/util";
@@ -65,13 +64,13 @@ function Carteirinha() {
 
   async function gerarImagem(el = cartao.current) {
     if (!el) return null;
-    return toPng(el, { pixelRatio: 3, cacheBust: true });
+    return (await import("html-to-image")).toPng(el, { pixelRatio: 3, cacheBust: true });
   }
   // Papel de parede da tela de bloqueio: carteirinha + QR grande, no tamanho do celular
   async function papelDeParede() {
     setGerandoFundo(true);
     await new Promise((r) => setTimeout(r, 300));
-    const url = fundoTela.current ? await toPng(fundoTela.current, { pixelRatio: 3, cacheBust: true }) : null;
+    const url = fundoTela.current ? await (await import("html-to-image")).toPng(fundoTela.current, { pixelRatio: 3, cacheBust: true }) : null;
     setGerandoFundo(false);
     if (!url) return;
     const a = document.createElement("a");
@@ -149,8 +148,8 @@ function Carteirinha() {
       setLoteMsg(`Montando ${i + 1} de ${alunos.length}…`);
       setLoteAtual({ ...a, foto: fotoDe.get(a.perfil_id) || a.foto_url, codigo: codDe.get(a.membro_id) || a.membro_id });
       await espera(120); await imagensProntas(cartaoLote.current); await espera(80);
-      if (cartaoLote.current) frentes.push(await toPng(cartaoLote.current, { pixelRatio: 3, cacheBust: true }));
-      if (lote.verso && !versoImg && versoLote.current) versoImg = await toPng(versoLote.current, { pixelRatio: 3, cacheBust: true });
+      if (cartaoLote.current) frentes.push(await (await import("html-to-image")).toPng(cartaoLote.current, { pixelRatio: 3, cacheBust: true }));
+      if (lote.verso && !versoImg && versoLote.current) versoImg = await (await import("html-to-image")).toPng(versoLote.current, { pixelRatio: 3, cacheBust: true });
     }
     setLoteAtual(null);
     setLoteMsg("Gerando o PDF…");

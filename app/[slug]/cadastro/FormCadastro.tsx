@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { IconeGoogle, entrarComGoogle, googleLigado } from "@/lib/google";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { comprimir } from "@/lib/imagem";
 import { AssinaturaPad } from "@/components/AssinaturaPad";
@@ -53,6 +54,24 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
   const mudaR = (k: string, v: any) => setR((x: any) => ({ ...x, [k]: v }));
   const anos = calcIdade(f.nascimento);
   const menor = anos !== null && anos < 18;
+
+  // Cadastro com o Google: preenche nome e e-mail e, quando a academia aprovar, é só entrar com o Google
+  const [google, setGoogle] = useState<boolean | null>(null);
+  const [contaGoogle, setContaGoogle] = useState<{ nome: string; email: string; foto?: string } | null>(null);
+  useEffect(() => {
+    googleLigado().then(setGoogle);
+    sb.auth.getSession().then(({ data }) => {
+      const u = data.session?.user;
+      if (!u?.email) return;
+      const nome = String(u.user_metadata?.full_name || u.user_metadata?.name || "");
+      setContaGoogle({ nome, email: u.email, foto: u.user_metadata?.avatar_url });
+      setF((x: any) => ({ ...x, nome: x.nome || nome, email: x.email || u.email }));
+    });
+  }, []); // eslint-disable-line
+  // menor de idade: quem entrou com o Google é o responsável
+  useEffect(() => {
+    if (menor && contaGoogle) setR((x: any) => ({ ...x, nome: x.nome || contaGoogle.nome, email: x.email || contaGoogle.email }));
+  }, [menor, contaGoogle]);
   const termos = TERMOS.filter((t) => !t.soMenor || menor);
   const obrig = termos.filter((t) => t.obrigatorio && t.id !== "ciencia_menor" && t.id !== "imagem");
 
@@ -152,7 +171,9 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
       <div className="space-y-3 rounded-2xl bg-painel p-6">
         <p className="text-3xl font-bold">Pré-matrícula enviada! 🥋</p>
         {enviado === "fila" && <p className="text-alerta">A turma escolhida está lotada: você entrou na lista de espera e será chamado quando abrir vaga.</p>}
-        <p className="text-suave">A academia vai conferir e aprovar. Depois ela envia o acesso ao app ({menor ? "e-mail do responsável" : "seu e-mail"} e uma senha provisória, que você troca no primeiro acesso).</p>
+        <p className="text-suave">{contaGoogle
+          ? <>A academia vai conferir e aprovar. Depois é só entrar no app com o Google ({contaGoogle.email}).</>
+          : <>A academia vai conferir e aprovar. Depois ela envia o acesso ao app ({menor ? "e-mail do responsável" : "seu e-mail"} e uma senha provisória, que você troca no primeiro acesso).</>}</p>
         <Link href="/login" className="btn">Ir para o login</Link>
       </div>
     );
@@ -160,6 +181,18 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
 
   return (
     <div className="grid gap-3">
+      {contaGoogle ? (
+        <p className="flex items-center gap-2 rounded-2xl bg-painel p-3 text-sm">
+          {contaGoogle.foto && /* eslint-disable-next-line @next/next/no-img-element */ <img src={contaGoogle.foto} alt="" className="h-8 w-8 rounded-full" />}
+          <span>Você entrou como <b>{contaGoogle.email}</b>. {menor ? "Como o aluno é menor, esse e-mail fica como o do responsável." : "Esse e-mail fica como o seu login."}</span>
+        </p>
+      ) : google && (
+        <div className="space-y-2 rounded-2xl bg-painel p-3">
+          <button type="button" className="flex w-full items-center justify-center gap-3 rounded-xl text-base font-semibold shadow-lg" style={{ background: "#ffffff", color: "#1f1f1f", padding: "0.8rem 1rem" }}
+            onClick={() => entrarComGoogle(sb, `/${slug}/cadastro`)}><IconeGoogle /> Preencher com o Google</button>
+          <p className="text-center text-xs text-suave">Mais rápido: seu nome e e-mail entram sozinhos e depois você entra no app com o Google, sem senha. Se o aluno for criança, entre com o Google do responsável.</p>
+        </div>
+      )}
       <p className="text-sm text-suave">Preencha cada parte (toque para abrir). Os itens com * são obrigatórios. Seus dados de saúde e documentos ficam protegidos: só a equipe da academia vê.</p>
 
       <Etapa n={1} titulo="Dados do aluno" ok={!faltaAluno.length} aberta>

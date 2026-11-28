@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_CHAVE } from "@/lib/supabase/chaves";
 import { montarBackup } from "@/lib/backupPlanilha";
+import { guardarBackup } from "@/lib/backupGuardado";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -39,15 +40,21 @@ function prontos() {
   return faltam.length ? `Falta configurar na Vercel: ${faltam.join(", ")}.` : null;
 }
 
+// GET (cron, toda segunda): guarda o backup de cada academia no Supabase (ficam 8 semanas)
+// e, na primeira semana do mês, também manda por e-mail (se o Resend estiver configurado).
 export async function GET(req: Request) {
   const segredo = process.env.CRON_SECRET;
   if (!segredo || req.headers.get("authorization") !== `Bearer ${segredo}`) return NextResponse.json({ erro: "não autorizado" }, { status: 401 });
-  const falta = prontos(); if (falta) return NextResponse.json({ erro: falta }, { status: 500 });
-  const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
-  const { data: acads } = await admin.from("academias").select("id, nome").eq("ativa", true);
+  if (!process.env.SUPABASE_SECRET_KEY) return NextResponse.json({ erro: "Falta configurar na Vercel: SUPABASE_SECRET_KEY." }, { status: 500 });
+  const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
+  const { data: acads } = await admin.from("academias").select("id, nome").eq("ativa", true).or("demonstracao.is.null,demonstracao.eq.false");
+  const mandarEmail = !prontos() && Number(hoje().slice(8, 10)) <= 7;
   const res = [];
-  for (const a of acads || []) res.push(await enviar(admin, a).catch((e) => ({ academia: a.nome, erro: String(e?.message || e) })));
-  return NextResponse.json({ ok: true, res });
+  for (const a of acads || []) {
+    res.push(await guardarBackup(admin, a).catch((e) => ({ academia: a.nome, erro: String(e?.message || e) })));
+    if (mandarEmail) res.push(await enviar(admin, a).catch((e) => ({ academia: a.nome, erro: String(e?.message || e) })));
+  }
+  return NextResponse.json({ ok: true, email: mandarEmail, res });
 }
 
 export async function POST(req: Request) {

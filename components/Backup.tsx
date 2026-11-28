@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabaseNavegador } from "@/lib/supabase/client";
 
 // Baixa uma planilha (.xlsx) com os dados principais da academia
@@ -75,7 +75,49 @@ export function Backup({ academia }: { academia: any }) {
   return (
     <div className="space-y-1">
       <button className="btn-sec" onClick={baixar} disabled={gerando}>{gerando ? "Gerando planilha…" : "💾 Baixar backup (Excel)"}</button>
-      <p className="text-xs text-suave">Alunos, graduações, presenças dos últimos 12 meses, mensalidades e despesas. Toda segunda o admin recebe um lembrete.</p>
+      <p className="text-xs text-suave">Alunos, graduações, presenças dos últimos 12 meses, mensalidades e despesas.</p>
+      <BackupsGuardados academiaId={academia.id} />
+    </div>
+  );
+}
+
+// Backups automáticos: toda segunda o sistema guarda uma cópia (ficam as 8 últimas semanas)
+function BackupsGuardados({ academiaId }: { academiaId: string }) {
+  const sb = supabaseNavegador();
+  const [lista, setLista] = useState<any[] | null>(null);
+  const [msg, setMsg] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  async function token() { return (await sb.auth.getSession()).data.session?.access_token || ""; }
+  async function carregar() {
+    const r = await fetch(`/api/backups?academia=${academiaId}`, { headers: { Authorization: `Bearer ${await token()}` } }).catch(() => null);
+    const j = await r?.json().catch(() => ({}));
+    setLista(r?.ok ? j.backups || [] : []);
+  }
+  useEffect(() => { carregar(); }, []); // eslint-disable-line
+  async function agora() {
+    setOcupado(true); setMsg("");
+    const r = await fetch("/api/backups", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await token()}` }, body: JSON.stringify({ academia_id: academiaId }) });
+    const j = await r.json().catch(() => ({}));
+    setOcupado(false);
+    setMsg(r.ok ? "✅ Backup guardado." : j.erro || "Não deu certo.");
+    carregar();
+  }
+  return (
+    <div className="mt-3 space-y-1.5 rounded-xl bg-painel2 p-3 text-sm">
+      <p className="font-semibold">🗄️ Backups automáticos (toda segunda)</p>
+      <p className="text-xs text-suave">O sistema guarda uma cópia por semana e mantém as 8 últimas. Na primeira semana do mês também chega no e-mail dos admins.</p>
+      {lista === null ? <p className="text-xs text-suave">Carregando…</p> : !lista.length ? <p className="text-xs text-suave">Ainda não tem nenhum guardado.</p> : (
+        <ul className="space-y-1">
+          {lista.map((b) => (
+            <li key={b.nome} className="flex items-center justify-between gap-2">
+              <span>📄 {b.data.split("-").reverse().join("/")}{b.tamanho ? <span className="text-xs text-suave"> · {Math.max(1, Math.round(b.tamanho / 1024))} KB</span> : null}</span>
+              {b.url && <a className="underline" href={b.url}>baixar</a>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <button className="btn-sec px-3 py-1 text-sm" disabled={ocupado} onClick={agora}>{ocupado ? "Guardando…" : "Guardar um agora"}</button>
+      {msg && <p className="text-xs" role="status">{msg}</p>}
     </div>
   );
 }

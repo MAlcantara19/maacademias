@@ -6,7 +6,7 @@ import { supabaseNavegador } from "@/lib/supabase/client";
 import { IconeGoogle, entrarComGoogle, googleLigado } from "@/lib/google";
 import { salvarContaAtual, marcarSessao } from "@/lib/contasSalvas";
 
-const PAPEL: Record<string, string> = { admin: "admin", professor: "professor(a)", aluno: "aluno(a)" };
+const PAPEL: Record<string, string> = { admin: "admin", professor: "professor(a)", aluno: "aluno(a)", responsavel: "responsável" };
 
 // Convite por link: a academia cadastrou só o nome. A pessoa confirma que é ela,
 // entra com o Google (ou cria e-mail e senha) e o login fica ligado ao cadastro.
@@ -83,7 +83,7 @@ export default function Convite({ params }: { params: Promise<{ codigo: string }
           <div>
             <h1 className="text-4xl font-extrabold">Olá, {String(c.nome || "").split(" ")[0]}! 👋</h1>
             <p className="mt-1 text-suave">
-              Você foi cadastrado(a) como <b className="text-texto">{(c.papeis || []).map((p: string) => PAPEL[p] || p).join(" e ")}</b> da {c.academia}.
+              Você foi cadastrado(a) como <b className="text-texto">{(c.papeis || []).map((p: string) => PAPEL[p] || p).join(" e ")}</b>{(c.dependentes || []).length ? <> de <b className="text-texto">{c.dependentes.join(", ")}</b></> : null} na {c.academia}.
               Confirme que é você e escolha como vai entrar.
             </p>
           </div>

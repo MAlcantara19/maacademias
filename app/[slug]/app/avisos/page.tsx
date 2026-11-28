@@ -7,6 +7,7 @@ import { dataBR, dataHoraBR, hojeISO } from "@/lib/util";
 
 // Mensagens prontas: um toque preenche o aviso (dá para editar antes de publicar)
 const MODELOS: { rotulo: string; titulo: string; texto: string; opcoes?: string[] }[] = [
+  { rotulo: "👪 Recado aos pais", titulo: "Recado para os pais", texto: "Olá, família! ___ Por favor, toquem em 👍 Ciente para sabermos que vocês leram." },
   { rotulo: "🚫 Treino cancelado", titulo: "Treino de hoje cancelado", texto: "Hoje não vai ter treino. Desculpem o aviso em cima da hora! Nos vemos na próxima aula. 🥋" },
   { rotulo: "🏖️ Feriado", titulo: "Feriado: não tem aula", texto: "No feriado a academia fica fechada. As aulas voltam no dia seguinte, no horário normal." },
   { rotulo: "🎒 Material", titulo: "Trazer material na próxima aula", texto: "Lembrem de trazer: kimono/uniforme limpo, faixa, garrafinha de água e chinelo." },
@@ -137,7 +138,7 @@ export default function Avisos() {
             {a.texto && <p className="mt-1 whitespace-pre-line text-sm text-suave">{a.texto}</p>}
             {a.publicar_em && new Date(a.publicar_em) > new Date() && <p className="mt-1 text-sm font-semibold text-alerta">⏰ Agendado para {dataHoraBR(a.publicar_em)} — os alunos ainda não veem</p>}
             {a.opcoes?.length > 0 && <ResultadoEnquete avisoId={a.id} equipe />}
-            {!(a.publicar_em && new Date(a.publicar_em) > new Date()) && <LeituraAviso avisoId={a.id} />}
+            {!(a.publicar_em && new Date(a.publicar_em) > new Date()) && <LeituraAviso avisoId={a.id} titulo={a.titulo} />}
             <div className="mt-2 flex flex-wrap gap-3 text-sm">
               {!(a.publicar_em && new Date(a.publicar_em) > new Date()) && !expirado(a) && <button className="underline" onClick={() => lembrar(a)}>🔔 Lembrar quem ainda não leu</button>}
               <button className="underline" onClick={() => fixar(a)}>{a.fixado ? "Desafixar" : "Fixar"}</button>

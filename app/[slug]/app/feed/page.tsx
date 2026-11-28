@@ -118,6 +118,13 @@ export default function Feed() {
     a.click();
   }
 
+  // Galeria da página da academia: a equipe escolhe as fotos que aparecem para todo mundo
+  async function naPagina(p: any) {
+    if (!p.publico && !confirm("Mostrar as fotos deste post na página pública da academia? Confira se todos que aparecem autorizaram o uso de imagem.")) return;
+    const { error } = await sb.from("posts").update({ publico: !p.publico }).eq("id", p.id);
+    if (error) setMsg(error.message.includes("publico") ? "Rode o ATUALIZAR-35.sql para usar a galeria pública." : error.message);
+    carregar();
+  }
   async function ocultar(p: any) {
     await sb.from("posts").update({ oculto: !p.oculto }).eq("id", p.id); carregar();
   }
@@ -171,10 +178,11 @@ export default function Feed() {
               <Avatar foto={autor?.foto_url} nome={autor?.nome} tamanho={36} mostrarFaixa={false} />
               <div className="flex-1">
                 <p className="font-semibold">{autor?.apelido || autor?.nome}</p>
-                <p className="text-xs text-suave">{dataHoraBR(p.criado_em)}{p.oculto ? " · oculto" : ""}</p>
+                <p className="text-xs text-suave">{dataHoraBR(p.criado_em)}{p.oculto ? " · oculto" : ""}{p.publico ? " · 🌐 na página" : ""}</p>
               </div>
               {(ctx.equipe || meu) && (
                 <div className="flex gap-2 text-xs">
+                  {ctx.equipe && <button className="underline" onClick={() => naPagina(p)}>{p.publico ? "tirar da página" : "🌐 pôr na página"}</button>}
                   {ctx.equipe && <button className="underline" onClick={() => ocultar(p)}>{p.oculto ? "mostrar" : "ocultar"}</button>}
                   <button className="text-suave underline" onClick={() => apagar(p)}>apagar</button>
                 </div>

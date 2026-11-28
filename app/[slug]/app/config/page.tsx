@@ -11,6 +11,9 @@ import { Faixa } from "@/components/Faixa";
 import { ESTILOS_FAIXA_TOPO, FaixaTopo, estiloFaixaTopo } from "@/components/FaixaTopo";
 import { EFEITOS } from "@/components/EfeitosTela";
 import { EditorMenu } from "@/components/EditorMenu";
+import { ConfigPixAuto } from "@/components/ConfigPixAuto";
+import { AprovarDepoimentos } from "@/components/Depoimentos";
+import { AcessosSensiveis } from "@/components/AcessosSensiveis";
 import { liberado, planoMinimoNome, rotuloPlano } from "@/lib/planos";
 import { PALETAS, coresDa, escura, textoSobre } from "@/lib/coresTema";
 
@@ -213,6 +216,10 @@ export default function Config() {
           </div>
           <Ajuda>Projeto social: sem mensalidades e com relatório e lista de presença para prestação de contas.</Ajuda>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!a.no_diretorio} onChange={(e) => muda("no_diretorio", e.target.checked)} /> Aparecer na página geral de academias</label>
+
+          <Titulo>⭐ Depoimentos na página</Titulo>
+          <AprovarDepoimentos />
+          <Ajuda>📸 Galeria da página: no Feed, toque em “🌐 pôr na página” nos posts que podem aparecer para todo mundo.</Ajuda>
         </>)}
 
         {/* ============ VISUAL ============ */}
@@ -360,6 +367,7 @@ export default function Config() {
             <div><label className="rotulo">Cidade</label><input className="campo" maxLength={15} value={a.pix_cidade || ""} onChange={(e) => muda("pix_cidade", e.target.value)} /></div>
           </div>
           <Ajuda>Com a chave preenchida, o aluno vê o QR e o copia e cola já com o valor, e avisa pelo app quando pagar. Pix diferente por modalidade: Mensalidades → Pix e planos.</Ajuda>
+          {liberado(a, "mensalidades") && <ConfigPixAuto academiaId={a.id} />}
 
           {liberado(a, "mensalidades") ? (<>
             <Titulo>Atraso e lembretes</Titulo>
@@ -478,6 +486,8 @@ export default function Config() {
             <Titulo>Backup</Titulo>
             <Backup academia={a} />
           </>)}
+          <Titulo>🔐 Quem abriu dados sensíveis</Titulo>
+          <AcessosSensiveis academiaId={a.id} />
           <Ajuda>📱 Os QR Codes (check-in da parede, cadastro e página) ficam em Chamada → QR Codes.</Ajuda>
         </>)}
       </section>

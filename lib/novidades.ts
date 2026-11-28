@@ -2,6 +2,7 @@
 
 // Versões do banco (arquivos supabase/ATUALIZAR-xx.sql). grande = mexe em muita coisa: baixe o backup antes.
 export const VERSOES_BANCO: { versao: number; titulo: string; grande?: boolean }[] = [
+  { versao: 35, titulo: "Pix automático, banco de treinos, galeria e depoimentos, convite do responsável e backup semanal" },
   { versao: 34, titulo: "Teste grátis de 14 dias: a academia se cadastra sozinha e o master aprova" },
   { versao: 33, titulo: "Menu de cada academia e convite por link (entrar com Google)" },
   { versao: 32, titulo: "Pix e quem cobra por modalidade, repasses do ano e mensalidade por modalidade" },
@@ -41,6 +42,20 @@ export const VERSAO_BANCO_ATUAL = VERSOES_BANCO[0].versao;
 
 // Novidades para mostrar às academias (página /novidades)
 export const NOVIDADES: { data: string; titulo: string; itens: string[] }[] = [
+  { data: "2026-11-28", titulo: "Pacote grande: 20 melhorias", itens: [
+    "Pré-matrícula com o Google (nome e e-mail entram sozinhos) e convite para o responsável: o pai entra com o Google e vê os filhos",
+    "Convites em massa por turma, com o WhatsApp de cada um pronto",
+    "Trocar de academia no topo, com a logo de cada uma",
+    "Plano de aula com modelos prontos (judô 60 min, kids 45…), “repetir nas próximas semanas” e banco de treinos e jogos",
+    "Lista de presença com assinatura para prestação de contas",
+    "Pix automático com o Mercado Pago: pagou, deu baixa sozinho",
+    "Cobrar todos os atrasados de uma vez e relatório do professor",
+    "Linha do tempo do aluno (presença, peso, faixas e campeonatos num gráfico)",
+    "Lembrar no WhatsApp quem ainda não deu ciente no recado",
+    "Aniversariantes do mês com parabéns pronto e cartão para o feed",
+    "Página da academia com galeria, depoimentos, página de cada professor e prévia bonita no WhatsApp",
+    "Backup automático toda semana e registro de quem abriu a ficha de saúde",
+  ] },
   { data: "2026-11-28", titulo: "Teste grátis de 14 dias", itens: [
     "Qualquer academia pode criar o próprio app em “Teste grátis” (com Google ou e-mail), com o plano Completo por 14 dias",
     "O admin vê quantos dias faltam e fala com o suporte num toque",

@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toPng } from "html-to-image";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { liberado } from "@/lib/planos";
@@ -140,7 +139,7 @@ export default function Tamanhos() {
     if (!tabela.current) return;
     setBaixando("img");
     try {
-      const url = await toPng(tabela.current, { pixelRatio: 2, cacheBust: true, backgroundColor: "#ffffff" });
+      const url = await (await import("html-to-image")).toPng(tabela.current, { pixelRatio: 2, cacheBust: true, backgroundColor: "#ffffff" });
       const a = document.createElement("a"); a.href = url; a.download = `tamanhos-${(turma || "todos").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`; a.click();
     } finally { setBaixando(""); }
   }
