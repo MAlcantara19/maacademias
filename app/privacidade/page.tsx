@@ -68,7 +68,15 @@ export default function Privacidade() {
       <h2>10. Cookies e armazenamento no aparelho</h2>
       <p>Usamos apenas o necessário para manter você conectado e lembrar preferências (como a voz da pronúncia). Não usamos cookies de publicidade.</p>
 
-      <h2>11. Alterações</h2>
+      <h2>11. Entrar com o Google</h2>
+      <ul>
+        <li>Se você escolher <b>“Entrar com Google”</b>, o Google nos envia apenas o seu <b>nome</b>, o seu <b>e-mail</b> e a sua <b>foto de perfil</b> (escopos “openid”, “email” e “profile”).</li>
+        <li>Usamos esses dados só para criar e identificar a sua conta e ligá-la ao cadastro que a academia fez para você. Não acessamos seus contatos, arquivos, agenda ou qualquer outro dado da sua conta Google.</li>
+        <li>Não vendemos nem compartilhamos esses dados com anunciantes. Eles ficam guardados com os demais dados da sua conta (ver itens 5 a 8).</li>
+        <li>Você pode tirar o acesso a qualquer momento em <b>myaccount.google.com/permissions</b> e pedir a exclusão da sua conta pelo e-mail {r.email}.</li>
+      </ul>
+
+      <h2>12. Alterações</h2>
       <p>Esta Política pode ser atualizada. Mudanças relevantes serão apresentadas no próximo acesso para um novo aceite.</p>
     </Documento>
   );

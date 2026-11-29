@@ -6,6 +6,8 @@ import { RegistroErros } from "@/components/RegistroErros";
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://maacademias.vercel.app"),
   title: "MA Academias",
+  // código do Google Search Console (prova que o site é seu): variável NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION na Vercel
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } : undefined,
   description: "Horários, chamada, ranking e campeonatos da sua academia de lutas.",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon-192.png", apple: "/icon-192.png" },

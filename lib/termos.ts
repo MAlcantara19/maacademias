@@ -4,5 +4,5 @@ export const RESPONSAVEL = {
   nome: "Matheus Alcântara dos Anjos Araújo",
   marca: "MA Academias",
   cidade: "Três Rios - RJ",
-  email: "contato@maacademias.com.br", // TROQUE pelo e-mail de contato real
+  email: "matheusalcan19@gmail.com", // contato do site (Política de Privacidade e Termos)
 };
