@@ -1,4 +1,5 @@
 "use client";
+import { AbasTecnicas } from "@/components/AbasTecnicas";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useCtx } from "@/lib/contexto";
@@ -89,6 +90,7 @@ export default function ExameLote() {
   return (
     <div className="space-y-4">
       <Link href={`/${ctx.academia.slug}/app/alunos`} className="text-sm text-suave">← Alunos</Link>
+      <AbasTecnicas />
       <h1 className="text-4xl font-extrabold">🎓 Exame de faixa em lote</h1>
       {cerimonia && (() => {
         const link = `${window.location.origin}/${ctx.academia.slug}/graduacao?de=${cerimonia}&ate=${cerimonia}`;

@@ -42,6 +42,11 @@ export const VERSAO_BANCO_ATUAL = VERSOES_BANCO[0].versao;
 
 // Novidades para mostrar às academias (página /novidades)
 export const NOVIDADES: { data: string; titulo: string; itens: string[] }[] = [
+  { data: "2026-12-01", titulo: "Técnicas em cartões", itens: [
+    "Técnicas com menu próprio: Técnicas, Roleta, Palavras, Estudar e Exames",
+    "Abas Todas, Projeções e Solo, busca e “agrupar por” grupo do Gokyo, faixa ou família",
+    "Cada técnica num cartão com a ficha: toque para abrir grande, ouvir em voz feminina ou masculina e buscar o vídeo no YouTube",
+  ] },
   { data: "2026-11-28", titulo: "Pacote grande: 20 melhorias", itens: [
     "Pré-matrícula com o Google (nome e e-mail entram sozinhos) e convite para o responsável: o pai entra com o Google e vê os filhos",
     "Convites em massa por turma, com o WhatsApp de cada um pronto",

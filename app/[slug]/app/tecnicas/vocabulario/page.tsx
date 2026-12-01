@@ -1,4 +1,5 @@
 "use client";
+import { AbasTecnicas } from "@/components/AbasTecnicas";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCtx } from "@/lib/contexto";
@@ -67,6 +68,7 @@ export default function Vocabulario() {
 
   return (
     <div className="space-y-5">
+      <AbasTecnicas />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-4xl font-extrabold">Palavras do judô</h1>
         <div className="flex flex-wrap gap-2">

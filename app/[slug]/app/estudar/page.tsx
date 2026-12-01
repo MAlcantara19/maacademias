@@ -1,4 +1,5 @@
 "use client";
+import { AbasTecnicas } from "@/components/AbasTecnicas";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useCtx } from "@/lib/contexto";
@@ -253,6 +254,7 @@ export default function Estudar() {
   if (!modo) {
     return (
       <div className="space-y-5">
+        <AbasTecnicas />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-4xl font-extrabold">Estudar</h1>
           {ctx.equipe && <Link href={`/${ctx.academia.slug}/app/tecnicas/vocabulario`} className="btn-sec text-sm">Editar palavras</Link>}

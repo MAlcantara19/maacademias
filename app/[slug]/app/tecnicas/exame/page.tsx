@@ -1,4 +1,5 @@
 "use client";
+import { AbasTecnicas } from "@/components/AbasTecnicas";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -100,6 +101,7 @@ function Exame() {
 
   return (
     <div className="space-y-5">
+      <AbasTecnicas />
       <div className="nao-imprimir flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-4xl font-extrabold">Exame de faixa</h1>
         <div className="flex flex-wrap gap-2">

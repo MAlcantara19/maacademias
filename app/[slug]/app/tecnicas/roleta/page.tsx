@@ -1,4 +1,5 @@
 "use client";
+import { AbasTecnicas } from "@/components/AbasTecnicas";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useCtx } from "@/lib/contexto";
@@ -60,6 +61,7 @@ export default function Roleta() {
 
   return (
     <div className="space-y-5">
+      <AbasTecnicas />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-4xl font-extrabold">Roleta de técnicas</h1>
         <div className="flex gap-2">
