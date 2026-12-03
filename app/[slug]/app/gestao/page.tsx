@@ -9,12 +9,11 @@ import { Avatar } from "@/components/Avatar";
 import { Equipe } from "./Equipe";
 import { SeletorGraduacao } from "@/components/SeletorGraduacao";
 import { AcessoPronto, gerarConvite, type Acesso } from "@/components/AcessoPronto";
-
-const CORES_PADRAO: Record<string, string> = {
-  branca: "#f5f5f5", branco: "#f5f5f5", cinza: "#9ca3af", amarela: "#facc15", amarelo: "#facc15", laranja: "#f97316",
-  verde: "#16a34a", azul: "#1d4ed8", roxa: "#7c3aed", roxo: "#7c3aed", marrom: "#78350f", preta: "#111111", preto: "#111111",
-  vermelha: "#dc2626", vermelho: "#dc2626", coral: "#f87171",
-};
+import { EditorFaixas } from "./EditorFaixas";
+import { CORES_PADRAO, infoParaSalvar, modeloDaArte } from "@/lib/faixasArtes";
+import { limparCache } from "@/lib/cache";
+import { comDesfazer, useMsg } from "@/lib/toast";
+import Link from "next/link";
 
 // Cadastro de modalidades, turmas, horários e professores (sem precisar de SQL)
 export default function Gestao() {
@@ -28,7 +27,7 @@ export default function Gestao() {
   const [alunos, setAlunos] = useState<any[]>([]);
   const [form, setForm] = useState<any>(null);
   const [hor, setHor] = useState<Record<string, any>>({});
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [acesso, setAcesso] = useState<Acesso | null>(null);
   const [vagas, setVagas] = useState<Record<string, any>>({});
   const [fila, setFila] = useState<any[]>([]);
@@ -60,19 +59,31 @@ export default function Gestao() {
   // ---------- Modalidades ----------
   async function salvarModalidade() {
     const faixas = (form.faixas || []).filter((f: any) => f.nome.trim());
-    const dados = {
+    if (!form.nome?.trim()) return setMsg("Escreva o nome da modalidade.");
+    const dados: any = {
       academia_id: acad, nome: form.nome, descricao: form.descricao || null, cor: form.cor || "#7c3aed", icone: form.icone || "🥋",
       graduacoes: faixas.map((f: any) => f.nome.trim()), cores_graduacoes: faixas.map((f: any) => f.cor),
       ordem: form.ordem ?? mods.length + 1, graus_max: form.graus_max ?? 4,
+      faixas_info: faixas.map(infoParaSalvar), estilo_grau: form.estilo_grau || null,
     };
-    const { error } = form.id ? await sb.from("modalidades").update(dados).eq("id", form.id) : await sb.from("modalidades").insert(dados);
-    setMsg(error ? error.message : "Modalidade salva."); setForm(null); carregar();
+    let { error } = form.id ? await sb.from("modalidades").update(dados).eq("id", form.id) : await sb.from("modalidades").insert(dados);
+    let aviso = "";
+    if (error && /faixas_info|estilo_grau/.test(error.message)) {
+      // banco ainda sem o ATUALIZAR-36: salva o básico
+      delete dados.faixas_info; delete dados.estilo_grau;
+      ({ error } = form.id ? await sb.from("modalidades").update(dados).eq("id", form.id) : await sb.from("modalidades").insert(dados));
+      aviso = " (para guardar 2ª cor e dan de cada faixa, rode o ATUALIZAR-36.sql)";
+    }
+    limparCache("faixas:");
+    setMsg(error ? error.message : "Modalidade salva." + aviso); setForm(null); carregar();
   }
   function editarModalidade(m?: any) {
+    const modelo = !m ? modeloDaArte("") : null;
     setForm({
-      tipo: "modalidade", ...(m || { cor: "#7c3aed", icone: "🥋" }),
-      faixas: m ? (m.graduacoes || []).map((n: string, i: number) => ({ nome: n, cor: m.cores_graduacoes?.[i] || CORES_PADRAO[n.toLowerCase()] || "#888888" }))
-        : ["Branca", "Azul", "Roxa", "Marrom", "Preta"].map((n) => ({ nome: n, cor: CORES_PADRAO[n.toLowerCase()] })),
+      tipo: "modalidade", ...(m || { cor: "#7c3aed", icone: "🥋", graus_max: 4 }),
+      estilo_grau: m?.estilo_grau || "",
+      faixas: m ? (m.graduacoes || []).map((n: string, i: number) => ({ nome: n, cor: m.cores_graduacoes?.[i] || CORES_PADRAO[n.toLowerCase()] || "#888888", ...((m.faixas_info || [])[i] || {}) }))
+        : (modelo?.faixas || ["Branca", "Azul", "Roxa", "Marrom", "Preta"].map((n) => ({ nome: n, cor: CORES_PADRAO[n.toLowerCase()] }))),
     });
   }
 
@@ -92,8 +103,9 @@ export default function Gestao() {
     setHor({ ...hor, [turmaId]: {} }); carregar();
   }
   async function apagarHorario(id: string) {
-    if (!confirm("Apagar este horário? As chamadas já feitas continuam salvas.")) return;
-    await sb.from("horarios").delete().eq("id", id); carregar();
+    // some na hora; dá para desfazer por alguns segundos (as chamadas já feitas continuam salvas)
+    setTurmas((l) => l.map((t) => ({ ...t, horarios: (t.horarios || []).filter((h: any) => h.id !== id) })));
+    comDesfazer("Horário apagado.", () => sb.from("horarios").delete().eq("id", id), { aoDesfazer: carregar });
   }
   async function alternarTurma(t: any) {
     await sb.from("turmas").update({ ativa: !t.ativa }).eq("id", t.id); carregar();
@@ -160,7 +172,10 @@ export default function Gestao() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-4xl font-extrabold">{ctx.admin ? "Turmas e equipe" : "Minhas turmas"}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-4xl font-extrabold">{ctx.admin ? "Turmas e equipe" : "Minhas turmas"}</h1>
+        <Link href={`/${ctx.academia.slug}/app/cadastros`} className="btn-sec text-sm">🗃️ Cadastro geral</Link>
+      </div>
       {!ctx.admin && <p className="text-sm text-suave">Você vê e organiza os horários das suas turmas. Criar turmas, modalidades e professores é com o admin.</p>}
       <div className="flex gap-1 rounded-2xl bg-painel p-1">
         {[["turmas", "Turmas e horários"], ["modalidades", "Modalidades"], ["equipe", "Professores"]].map(([k, v]) => (
@@ -278,24 +293,10 @@ export default function Gestao() {
                 <input className="campo" placeholder="Ícone (emoji)" value={form.icone || ""} onChange={(e) => f("icone", e.target.value)} />
                 <input type="color" className="h-12 w-full rounded-xl" value={form.cor || "#7c3aed"} onChange={(e) => f("cor", e.target.value)} aria-label="Cor" />
                 <input className="campo sm:col-span-4" placeholder="Descrição curta" value={form.descricao || ""} onChange={(e) => f("descricao", e.target.value)} />
-                <label className="flex items-center gap-2 text-sm sm:col-span-4">
-                  Graus por faixa:
-                  <select className="campo w-auto" value={form.graus_max ?? 4} onChange={(e) => f("graus_max", Number(e.target.value))}>
-                    {[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 0 ? "não usa graus" : `até ${n}`}</option>)}
-                  </select>
-                  <span className="text-xs text-suave">A faixa preta usa dan (1º ao 10º).</span>
-                </label>
               </div>
-              <p className="rotulo">Faixas, em ordem (a cor vira a moldura da foto do aluno)</p>
-              {(form.faixas || []).map((fx: any, i: number) => (
-                <div key={i} className="flex items-center gap-2">
-                  <input className="campo" value={fx.nome} onChange={(e) => { const l = [...form.faixas]; l[i] = { nome: e.target.value, cor: CORES_PADRAO[e.target.value.toLowerCase()] || fx.cor }; f("faixas", l); }} />
-                  <input type="color" className="h-11 w-14 shrink-0 rounded-lg" value={fx.cor} onChange={(e) => { const l = [...form.faixas]; l[i] = { ...fx, cor: e.target.value }; f("faixas", l); }} />
-                  <div className="hidden w-32 sm:block"><Faixa cor={fx.cor} graus={2} /></div>
-                  <button className="text-suave" onClick={() => f("faixas", form.faixas.filter((_: any, k: number) => k !== i))} aria-label="Remover">✕</button>
-                </div>
-              ))}
-              <button className="btn-sec text-sm" onClick={() => f("faixas", [...(form.faixas || []), { nome: "", cor: "#888888" }])}>+ Faixa</button>
+              <EditorFaixas nome={form.nome} faixas={form.faixas || []} onFaixas={(l) => f("faixas", l)} estilo={form.estilo_grau || ""} onEstilo={(e) => f("estilo_grau", e)}
+                grausMax={form.graus_max ?? 4} onGraus={(n) => f("graus_max", n)} estiloAcademia={ctx.academia.estilo_grau}
+                onModelo={(m) => { if (!form.nome?.trim() && m.arte) setForm((x: any) => ({ ...x, nome: m.arte, icone: m.icone })); }} />
               <div className="flex gap-2"><button className="btn" onClick={salvarModalidade}>Salvar</button><button className="btn-sec" onClick={() => setForm(null)}>Cancelar</button></div>
             </div>
           )}
@@ -312,7 +313,7 @@ export default function Gestao() {
                     const ultima = i === (m.graduacoes || []).length - 1;
                     return (
                       <div key={g} className="grid grid-cols-[5rem_1fr] items-center gap-2 text-sm sm:grid-cols-[5rem_1fr_auto]">
-                        <span>{g}</span><Faixa cor={m.cores_graduacoes?.[i]} graus={0} altura={8} />
+                        <span>{g}</span><Faixa cor={m.cores_graduacoes?.[i]} faixa={g} modalidade={m.nome} graus={0} altura={8} />
                         {!ultima && ctx.admin && (
                           <span className="col-span-2 flex items-center gap-1 text-xs text-suave sm:col-span-1">
                             <input className="campo w-14 px-1 py-1 text-center" type="number" defaultValue={r?.min_aulas ?? ""} placeholder="—" onBlur={(e) => salvarRegra(m.id, g, "min_aulas", e.target.value)} aria-label={`Aulas mínimas na ${g}`} /> aulas

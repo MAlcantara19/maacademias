@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { useEffect, useState } from "react";
 import { comprimir } from "@/lib/imagem";
 import { useCtx } from "@/lib/contexto";
@@ -28,7 +29,7 @@ export function Repasses({ equipe }: { equipe: any[] }) {
   const [lista, setLista] = useState<any[]>([]);
   const [prof, setProf] = useState<string>(ctx.admin ? "" : eu || "");
   const [form, setForm] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
 
   async function carregar() {
     const [c, r] = await Promise.all([

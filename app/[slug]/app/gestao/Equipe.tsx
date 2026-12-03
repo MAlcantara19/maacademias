@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -12,7 +13,7 @@ export function Equipe({ linhas, mods, acad, recarregar }: { linhas: any[]; mods
   const ctx = useCtx();
   const sb = supabaseNavegador();
   const [edit, setEdit] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [acesso, setAcesso] = useState<Acesso | null>(null);
 
   // Quem ainda não tem login: link de convite para mandar no WhatsApp

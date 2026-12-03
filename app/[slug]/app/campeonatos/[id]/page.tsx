@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { useCtx } from "@/lib/contexto";
@@ -10,6 +11,7 @@ import { liberado } from "@/lib/planos";
 import { EditarEvento } from "@/components/EditarEvento";
 import { BotaoAgenda } from "@/components/BotaoAgenda";
 import { useRouter } from "next/navigation";
+import { Esqueleto } from "@/components/Esqueleto";
 
 const RESULTADOS: Record<string, string> = { ouro: "🥇 Ouro", prata: "🥈 Prata", bronze: "🥉 Bronze", participou: "Participou", nao_compareceu: "Não compareceu" };
 
@@ -25,7 +27,7 @@ export default function Campeonato({ params }: { params: Promise<{ id: string }>
   const [atletas, setAtletas] = useState<any[]>([]);
   const [novoCrono, setNovoCrono] = useState<any>(null);
   const [inscrever, setInscrever] = useState("");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [extra, setExtra] = useState<Record<string, any>>({});
   const [pedidos, setPedidos] = useState<any[]>([]);
   const [editando, setEditando] = useState(false);
@@ -84,7 +86,7 @@ export default function Campeonato({ params }: { params: Promise<{ id: string }>
   }
   useEffect(() => { carregar(); }, [id]); // eslint-disable-line
 
-  if (!ev) return <p className="text-suave">Carregando…</p>;
+  if (!ev) return <Esqueleto tipo="ficha" />;
 
   async function inscreverAtleta() {
     const a = atletas.find((x) => x.membro_id === inscrever);

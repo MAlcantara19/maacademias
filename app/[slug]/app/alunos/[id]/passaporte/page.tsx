@@ -6,6 +6,7 @@ import { supabaseNavegador } from "@/lib/supabase/client";
 import { liberado } from "@/lib/planos";
 import { dataBR } from "@/lib/util";
 import { Avatar } from "@/components/Avatar";
+import { Esqueleto } from "@/components/Esqueleto";
 
 const MEDALHA: Record<string, string> = { ouro: "🥇 Ouro", prata: "🥈 Prata", bronze: "🥉 Bronze", participou: "Participou", nao_compareceu: "Não compareceu" };
 
@@ -72,7 +73,7 @@ export default function Passaporte({ params }: { params: Promise<{ id: string }>
 
   if (!liberado(ctx.academia, "passaporte")) return <p className="text-suave">O passaporte do atleta não está ligado para esta academia.</p>;
   if (p === false) return <p className="text-suave">Aluno não encontrado ou sem permissão para ver.</p>;
-  if (!p) return <p className="text-suave">Carregando…</p>;
+  if (!p) return <Esqueleto tipo="ficha" />;
   return (
     <div className="space-y-4">
       <Link href={`${base}/alunos/${id}`} className="text-sm text-suave">← Ficha</Link>

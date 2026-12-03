@@ -27,6 +27,7 @@ import { VagasComFila } from "@/components/VagasComFila";
 import { AvisoNovidades } from "@/components/AvisoNovidades";
 import { ComecoRapido } from "@/components/ComecoRapido";
 import { ProximaFaixa, QuaseProntos } from "@/components/FilaGraduacao";
+import { Esqueleto } from "@/components/Esqueleto";
 
 function Cartao({ titulo, children, href }: { titulo: string; children: React.ReactNode; href?: string }) {
   return (
@@ -60,93 +61,101 @@ export default function Inicio() {
       const hoje = hojeISO();
       const dow = new Date(hoje + "T12:00:00").getDay();
       const acad = ctx.academia.id;
-      const comuns = await Promise.all([
+      const filtrarAvisos = (l: any[]) => (l || []).filter((a: any) => (!a.expira_em || new Date(a.expira_em) > new Date()) && (a.escopo !== "dia" || a.data === hoje));
+      const comuns = () => Promise.all([
         sb.from("avisos").select("*").eq("academia_id", acad).order("fixado", { ascending: false }).order("criado_em", { ascending: false }).limit(5),
         sb.from("eventos").select("*").eq("academia_id", acad).gte("inicio", new Date().toISOString()).order("inicio").limit(4),
-      ]);
-      const avisos = (comuns[0].data || []).filter((a: any) => (!a.expira_em || new Date(a.expira_em) > new Date()) && (a.escopo !== "dia" || a.data === hoje));
-      const eventos = comuns[1].data || [];
+      ]).then(([a, e]) => ({ avisos: a.data || [], eventos: e.data || [] }));
 
       if (ctx.equipe) {
-        const contagens = Promise.all([
+        const montar = (x: any) => {
+          const anivUnicos = Array.from(new Map((x.aniversarios || []).map((a: any) => [a.membro_id, a])).values());
+          setD({
+            avisos: filtrarAvisos(x.avisos), eventos: x.eventos || [], resumo: x.resumo,
+            aulasHoje: (x.aulasHoje || []).filter((h: any) => ctx.admin || h.turmas?.professor_id === ctx.professorId),
+            respondidas: x.respondidas || 0, ausencias: x.ausencias || 0, experimentais: x.experimentais || 0,
+            sumidos: (x.sumidos || []).filter((p: any) => !p.afastado), aniversarios: anivUnicos, campeonato: x.campeonato || null,
+            graduar: x.graduar || [],
+            comeco: { mod: x.mods > 0, turma: x.turmas > 0 },
+            passos: [
+              { ok: !!ctx.academia.logo_url, t: "Colocar a logo", href: `${base}/config` },
+              { ok: !!ctx.academia.sobre && !ctx.academia.sobre.includes("Escreva aqui"), t: "Escrever o “Sobre nós”", href: `${base}/config` },
+              { ok: !!ctx.academia.whatsapp && !!ctx.academia.endereco, t: "WhatsApp e endereço", href: `${base}/config` },
+              { ok: x.mods > 0, t: "Cadastrar as modalidades e faixas", href: `${base}/gestao` },
+              { ok: x.turmas > 0, t: "Criar as turmas", href: `${base}/gestao` },
+              { ok: x.horarios > 0, t: "Colocar os horários", href: `${base}/gestao` },
+              { ok: x.profs > 0, t: "Cadastrar os professores", href: `${base}/gestao` },
+              { ok: (x.resumo?.alunos_ativos || 0) > 0, t: "Cadastrar alunos (ou mandar o link de cadastro)", href: `${base}/alunos` },
+            ],
+          });
+        };
+        // tudo numa consulta só (ATUALIZAR-36); se o banco ainda não tiver, faz as consultas de antes
+        const { data: r, error } = await sb.rpc("inicio_equipe", { p_academia: acad, p_dias: ctx.academia.alerta_dias_sem_vir || 7 });
+        if (!error && r) return montar({ ...r, aulasHoje: r.aulas_hoje });
+        const [c, [mods, turmasCount, horariosCount, profsCount, resumo, aulasHoje, respondidas, ausencias, experimentais, painel, aniversarios, checklist, graduar]] = await Promise.all([comuns(), Promise.all([
           sb.from("modalidades").select("id", { count: "exact", head: true }).eq("academia_id", acad),
           sb.from("turmas").select("id", { count: "exact", head: true }).eq("academia_id", acad),
           sb.from("horarios").select("id, turmas!inner(academia_id)", { count: "exact", head: true }).eq("turmas.academia_id", acad),
           sb.from("membros").select("id", { count: "exact", head: true }).eq("academia_id", acad).eq("papel", "professor"),
-        ]);
-        // as duas levas de consultas vão juntas para o banco
-        const [[mods, turmasCount, horariosCount, profsCount], [resumo, aulasHoje, respondidas, ausencias, experimentais, painel, aniversarios, checklist, graduar]] = await Promise.all([contagens, Promise.all([
           sb.from("resumo_academia").select("*").eq("academia_id", acad).maybeSingle(),
           sb.from("horarios").select("*, turmas!inner(id, nome, academia_id, professor_id, modalidades(nome, cor))").eq("turmas.academia_id", acad).eq("dia_semana", dow).order("hora_inicio"),
           sb.from("pendencias").select("id", { count: "exact", head: true }).eq("academia_id", acad).eq("status", "respondida"),
           sb.from("ausencias").select("id, membros!membro_id!inner(academia_id)", { count: "exact", head: true }).eq("membros.academia_id", acad).eq("status", "pendente"),
           sb.from("aulas_experimentais").select("id", { count: "exact", head: true }).eq("academia_id", acad).in("status", ["nova", "encaminhada"]),
-          sb.from("painel_alunos").select("membro_id, nome, apelido, foto_url, cor_faixa, grau, dias_sem_vir, whatsapp, afastado").eq("academia_id", acad).eq("ativo", true).gte("dias_sem_vir", ctx.academia.alerta_dias_sem_vir || 7).order("dias_sem_vir", { ascending: false }).limit(5),
+          sb.from("painel_alunos").select("membro_id, nome, apelido, foto_url, cor_faixa, grau, faixa, faixa_modalidade, dias_sem_vir, whatsapp, afastado").eq("academia_id", acad).eq("ativo", true).gte("dias_sem_vir", ctx.academia.alerta_dias_sem_vir || 7).order("dias_sem_vir", { ascending: false }).limit(5),
           sb.from("proximos_aniversarios").select("*").eq("academia_id", acad).gte("proximo_aniversario", hoje).lte("proximo_aniversario", addDias(hoje, 7)).order("proximo_aniversario"),
           sb.from("checklist_campeonato").select("*").eq("academia_id", acad).gte("data_evento", new Date().toISOString()).order("data_evento").limit(1),
           sb.from("sugestoes_graduacao").select("*").eq("academia_id", acad).order("aulas_na_faixa", { ascending: false }),
         ])]);
-        const anivUnicos = Array.from(new Map((aniversarios.data || []).map((a: any) => [a.membro_id, a])).values());
-        setD({
-          avisos, eventos, resumo: resumo.data, aulasHoje: (aulasHoje.data || []).filter((h: any) => ctx.admin || h.turmas.professor_id === ctx.professorId),
-          respondidas: respondidas.count || 0, ausencias: ausencias.count || 0, experimentais: experimentais.count || 0,
-          sumidos: (painel.data || []).filter((p: any) => !p.afastado), aniversarios: anivUnicos, campeonato: checklist.data?.[0],
-          graduar: graduar.data || [],
-          comeco: { mod: (mods.count || 0) > 0, turma: (turmasCount.count || 0) > 0 },
-          passos: [
-            { ok: !!ctx.academia.logo_url, t: "Colocar a logo", href: `${base}/config` },
-            { ok: !!ctx.academia.sobre && !ctx.academia.sobre.includes("Escreva aqui"), t: "Escrever o “Sobre nós”", href: `${base}/config` },
-            { ok: !!ctx.academia.whatsapp && !!ctx.academia.endereco, t: "WhatsApp e endereço", href: `${base}/config` },
-            { ok: (mods.count || 0) > 0, t: "Cadastrar as modalidades e faixas", href: `${base}/gestao` },
-            { ok: (turmasCount.count || 0) > 0, t: "Criar as turmas", href: `${base}/gestao` },
-            { ok: (horariosCount.count || 0) > 0, t: "Colocar os horários", href: `${base}/gestao` },
-            { ok: (profsCount.count || 0) > 0, t: "Cadastrar os professores", href: `${base}/gestao` },
-            { ok: (resumo.data?.alunos_ativos || 0) > 0, t: "Cadastrar alunos (ou mandar o link de cadastro)", href: `${base}/alunos` },
-          ],
+        return montar({
+          avisos: c.avisos, eventos: c.eventos, mods: mods.count || 0, turmas: turmasCount.count || 0, horarios: horariosCount.count || 0, profs: profsCount.count || 0,
+          resumo: resumo.data, aulasHoje: aulasHoje.data, respondidas: respondidas.count, ausencias: ausencias.count, experimentais: experimentais.count,
+          sumidos: painel.data, aniversarios: aniversarios.data, campeonato: checklist.data?.[0], graduar: graduar.data,
         });
-      } else {
-        const ids = ctx.meusAlunos.map((a) => a.id);
-        const [painel, horarios, pendencias] = await Promise.all([
-          sb.from("painel_alunos").select("*").in("membro_id", ids.length ? ids : [NENHUM]),
-          sb.from("matriculas").select("membro_id, turmas(nome, modalidades(nome, cor), horarios(*))").in("membro_id", ids.length ? ids : [NENHUM]).eq("status", "ativa"),
-          sb.from("pendencias").select("*").in("membro_id", ids.length ? ids : [NENHUM]).neq("status", "resolvida").eq("visivel_aluno", true),
-        ]);
-        // Próxima aula (hoje em diante)
-        const lista: any[] = [];
-        (horarios.data || []).forEach((m: any) => (m.turmas?.horarios || []).forEach((h: any) => {
-          for (let k = 0; k < 7; k++) {
-            const dia = addDias(hoje, k);
-            if (new Date(dia + "T12:00:00").getDay() === h.dia_semana) lista.push({ ...h, dia, turma: m.turmas.nome, modalidade: m.turmas.modalidades, membro_id: m.membro_id });
-          }
-        }));
-        const agora = new Date().toLocaleTimeString("sv-SE", { timeZone: "America/Sao_Paulo" });
-        const proximas = lista
-          .filter((a) => a.dia > hoje || a.hora_fim > agora)
-          .sort((a, b) => (a.dia + a.hora_inicio).localeCompare(b.dia + b.hora_inicio));
-        const { count: indicados } = await sb.from("indicacoes").select("id", { count: "exact", head: true }).in("indicador_id", ids.length ? ids : [NENHUM]);
-        // responsável com mais de um filho: a próxima aula de cada um
-        const porAluno = ids.map((id) => proximas.find((p) => p.membro_id === id)).filter(Boolean);
-        // presenças do mês e da semana + meta semanal de cada um
-        const inicioMes = hoje.slice(0, 8) + "01";
-        const dow = (new Date(hoje + "T12:00:00").getDay() + 6) % 7; // segunda = 0
-        const inicioSemana = addDias(hoje, -dow);
-        const [{ data: pres }, { data: metas }, { data: stc }] = await Promise.all([
-          sb.from("presencas").select("membro_id, aulas!inner(data)").in("membro_id", ids.length ? ids : [NENHUM]).gte("aulas.data", inicioMes < inicioSemana ? inicioMes : inicioSemana),
-          sb.from("membros").select("id, meta_semanal").in("id", ids.length ? ids : [NENHUM]),
-          Promise.all(ids.map((id) => sb.rpc("status_cadastro", { p_membro: id }).then((r: any) => [id, r.data]))).then((l) => ({ data: l })),
-        ]);
-        const resumo: Record<string, any> = {};
-        for (const id of ids) {
-          const ps = (pres || []).filter((p: any) => p.membro_id === id);
-          resumo[id] = {
-            mes: ps.filter((p: any) => p.aulas.data >= inicioMes).length,
-            semana: ps.filter((p: any) => p.aulas.data >= inicioSemana).length,
-            meta: (metas || []).find((m: any) => m.id === id)?.meta_semanal || ctx.academia.meta_semanal_padrao || 2,
-            cadastro: ((stc || []) as any[]).find((x: any) => x[0] === id)?.[1],
-          };
-        }
-        setD({ avisos, eventos, painel: painel.data || [], resumo, proxima: proximas[0], porAluno, pendencias: pendencias.data || [], indicados: indicados || 0 });
       }
+
+      // Aluno / responsável: tudo de uma leva só
+      const ids = ctx.meusAlunos.map((a) => a.id);
+      const emIds = ids.length ? ids : [NENHUM];
+      const inicioMes = hoje.slice(0, 8) + "01";
+      const dowSeg = (new Date(hoje + "T12:00:00").getDay() + 6) % 7; // segunda = 0
+      const inicioSemana = addDias(hoje, -dowSeg);
+      const [c, painel, horarios, pendencias, { count: indicados }, { data: pres }, { data: metas }, stc] = await Promise.all([
+        comuns(),
+        sb.from("painel_alunos").select("*").in("membro_id", emIds),
+        sb.from("matriculas").select("membro_id, turmas(nome, modalidades(nome, cor), horarios(*))").in("membro_id", emIds).eq("status", "ativa"),
+        sb.from("pendencias").select("*").in("membro_id", emIds).neq("status", "resolvida").eq("visivel_aluno", true),
+        sb.from("indicacoes").select("id", { count: "exact", head: true }).in("indicador_id", emIds),
+        sb.from("presencas").select("membro_id, aulas!inner(data)").in("membro_id", emIds).gte("aulas.data", inicioMes < inicioSemana ? inicioMes : inicioSemana),
+        sb.from("membros").select("id, meta_semanal").in("id", emIds),
+        Promise.all(ids.map((id) => sb.rpc("status_cadastro", { p_membro: id }).then((r: any) => [id, r.data] as [string, any]))),
+      ]);
+      // Próxima aula (hoje em diante)
+      const lista: any[] = [];
+      (horarios.data || []).forEach((m: any) => (m.turmas?.horarios || []).forEach((h: any) => {
+        for (let k = 0; k < 7; k++) {
+          const dia = addDias(hoje, k);
+          if (new Date(dia + "T12:00:00").getDay() === h.dia_semana) lista.push({ ...h, dia, turma: m.turmas.nome, modalidade: m.turmas.modalidades, membro_id: m.membro_id });
+        }
+      }));
+      const agora = new Date().toLocaleTimeString("sv-SE", { timeZone: "America/Sao_Paulo" });
+      const proximas = lista
+        .filter((a) => a.dia > hoje || a.hora_fim > agora)
+        .sort((a, b) => (a.dia + a.hora_inicio).localeCompare(b.dia + b.hora_inicio));
+      // responsável com mais de um filho: a próxima aula de cada um
+      const porAluno = ids.map((id) => proximas.find((p) => p.membro_id === id)).filter(Boolean);
+      // presenças do mês e da semana + meta semanal de cada um
+      const resumo: Record<string, any> = {};
+      for (const id of ids) {
+        const ps = (pres || []).filter((p: any) => p.membro_id === id);
+        resumo[id] = {
+          mes: ps.filter((p: any) => p.aulas.data >= inicioMes).length,
+          semana: ps.filter((p: any) => p.aulas.data >= inicioSemana).length,
+          meta: (metas || []).find((m: any) => m.id === id)?.meta_semanal || ctx.academia.meta_semanal_padrao || 2,
+          cadastro: stc.find((x) => x[0] === id)?.[1],
+        };
+      }
+      setD({ avisos: filtrarAvisos(c.avisos), eventos: c.eventos, painel: painel.data || [], resumo, proxima: proximas[0], porAluno, pendencias: pendencias.data || [], indicados: indicados || 0 });
     })();
   }, [ctx.academia.id]); // eslint-disable-line
 
@@ -163,7 +172,11 @@ export default function Inicio() {
     ]} />
   );
 
-  if (!d) return <p className="text-suave">Carregando…</p>;
+  if (!d) return <Esqueleto tipo="inicio" />;
+  // Retrospectiva do ano: aparece de novembro a janeiro
+  const mesAgora = new Date().getMonth();
+  const anoRetro = mesAgora === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear();
+  const epocaRetro = mesAgora >= 10 || mesAgora === 0;
 
   return (
     <div className="space-y-5">
@@ -177,6 +190,7 @@ export default function Inicio() {
       {ctx.equipe ? (
         <>
           <div className="flex flex-wrap gap-2">
+            {ctx.admin && <Link href={`${base}/painel`} className="btn-sec text-sm">📈 Painel do dono</Link>}
             <Link href={`${base}/telao`} className="btn-sec text-sm">📺 Telão (modo TV)</Link>
             <LerFichaQR base={base} className="btn-sec text-sm" />
             <Link href={`${base}/exame-lote`} className="btn-sec text-sm">🎓 Exame em lote</Link>
@@ -266,7 +280,7 @@ export default function Inicio() {
                   const z = whatsapp(p.whatsapp, `Oi, ${primeiroNome(p.apelido || p.nome)}! Sentimos sua falta no treino. Tá tudo bem?`);
                   return (
                     <li key={p.membro_id} className="flex items-center gap-3">
-                      <Avatar foto={p.foto_url} nome={p.nome} cor={p.cor_faixa} grau={p.grau} tamanho={40} />
+                      <Avatar foto={p.foto_url} nome={p.nome} cor={p.cor_faixa} grau={p.grau} faixa={p.faixa} modalidade={p.faixa_modalidade} tamanho={40} />
                       <Link href={`${base}/alunos/${p.membro_id}`} className="flex-1">
                         <p className="font-semibold">{p.apelido || p.nome}</p>
                         <p className="text-sm text-suave">{p.dias_sem_vir} dias sem vir</p>
@@ -324,6 +338,21 @@ export default function Inicio() {
       ) : (
         <>
           <MeuCadastroPendente />
+          {epocaRetro && ctx.meusAlunos.length > 0 && (
+            <section className="relative overflow-hidden rounded-2xl p-5 text-white" style={{ background: `linear-gradient(135deg, #121a36 0%, ${ctx.academia.cores?.primaria || "#7c3aed"} 130%)` }}>
+              <span className="pointer-events-none absolute -right-4 -top-6 text-8xl opacity-20" aria-hidden>🎉</span>
+              <p className="text-sm opacity-80">Retrospectiva</p>
+              <h2 className="text-3xl font-extrabold leading-tight">Seu {anoRetro} no tatame</h2>
+              <p className="mt-1 text-sm opacity-90">Treinos, graduações e medalhas do ano, em stories para postar.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {ctx.meusAlunos.map((al) => (
+                  <Link key={al.id} href={`${base}/retrospectiva?membro=${al.id}&ano=${anoRetro}`} className="rounded-xl bg-white px-4 py-2 font-bold text-black">
+                    {ctx.meusAlunos.length > 1 ? `Ver o de ${primeiroNome(al.apelido || al.nome)}` : "Ver agora ▶"}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
           {ctx.academia.modulos?.campeonatos !== false && <QueroLutar />}
           {ctx.academia.modulos?.campeonatos !== false && <ContagemCampeonato alunos={ctx.meusAlunos} base={base} />}
           {!ctx.vendoComo && ctx.meusAlunos.slice(0, 3).map((al) => <MetaPessoal key={al.id} aluno={al} base={base} />)}
@@ -357,7 +386,7 @@ export default function Inicio() {
               return (
                 <div key={p.membro_id} className="space-y-3 rounded-2xl bg-painel p-4">
                   <Link href={`${base}/alunos/${p.membro_id}`} className="flex items-center gap-4">
-                    <Avatar foto={p.foto_url} nome={p.nome} cor={p.cor_faixa} grau={p.grau} tamanho={56} />
+                    <Avatar foto={p.foto_url} nome={p.nome} cor={p.cor_faixa} grau={p.grau} faixa={p.faixa} modalidade={p.faixa_modalidade} tamanho={56} />
                     <div className="flex-1">
                       <p className="font-semibold">{p.apelido || p.nome}</p>
                       <p className="text-sm text-suave">Faixa {p.faixa?.toLowerCase() || "—"} · frequência {p.frequencia_30d ?? "—"}%</p>

@@ -1,4 +1,6 @@
 "use client";
+import { Vazio } from "@/components/Vazio";
+import { comDesfazer, useMsg } from "@/lib/toast";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -24,12 +26,13 @@ export default function Tecnicas() {
   const [mods, setMods] = useState<any[]>([]);
   const [modId, setModId] = useState("");
   const [lista, setLista] = useState<any[]>([]);
+  const [carregou, setCarregou] = useState(false);
   const [minhas, setMinhas] = useState<Record<string, string>>({}); // modalidade → faixa atual (aluno)
   const [form, setForm] = useState<any>(null);
   const [csv, setCsv] = useState<string | null>(null);
   const [relacoes, setRelacoes] = useState<any[]>([]);
   const [novaRel, setNovaRel] = useState<any>({ tipo: "combinacao", alvo: "" });
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [drive, setDrive] = useState(false);
   // filtros
   const [tipo, setTipo] = useState<"todas" | "projecoes" | "solo">("todas");
@@ -51,7 +54,7 @@ export default function Tecnicas() {
   async function carregar() {
     if (!modId) return;
     const { data } = await sb.from("tecnicas").select("*").eq("modalidade_id", modId).order("ordem");
-    setLista(data || []);
+    setLista(data || []); setCarregou(true);
     const { data: rel } = await sb.from("tecnica_relacoes").select("*").eq("academia_id", ctx.academia.id);
     setRelacoes(rel || []);
   }
@@ -118,9 +121,10 @@ export default function Tecnicas() {
     const { error } = form.id ? await sb.from("tecnicas").update(dados).eq("id", form.id) : await sb.from("tecnicas").insert(dados);
     setMsg(error ? error.message : "Técnica salva."); setForm(null); carregar();
   }
-  async function apagar(t: any) {
-    if (!confirm(`Apagar ${t.nome_original || t.nome}?`)) return;
-    await sb.from("tecnicas").delete().eq("id", t.id); setAberta(null); carregar();
+  function apagar(t: any) {
+    const antes = lista;
+    setLista((l) => l.filter((x) => x.id !== t.id)); setAberta(null);
+    comDesfazer(`“${t.nome_original || t.nome}” apagada.`, () => sb.from("tecnicas").delete().eq("id", t.id), { aoDesfazer: () => setLista(antes) });
   }
   // Importa uma lista colada (planilha/CSV): faixa;grupo;nome;nome original;descrição;vídeo
   async function importar() {
@@ -324,8 +328,8 @@ export default function Tecnicas() {
           </ul>
         </section>
       ))}
-      {lista.length > 0 && !grupos.length && <p className="text-suave">Nenhuma técnica com esse filtro.</p>}
-      {!lista.length && <p className="text-suave">Nenhuma técnica cadastrada para {mod?.nome || "esta modalidade"}.{ctx.equipe ? " Use “Importar lista” ou “Nova técnica”." : ""}</p>}
+      {lista.length > 0 && !grupos.length && <Vazio compacto icone="🔎" titulo="Nenhuma técnica com esse filtro" texto="Tente outra palavra ou outra faixa." />}
+      {carregou && !lista.length && <Vazio icone="🥋" titulo={`Nenhuma técnica de ${mod?.nome || "esta modalidade"} ainda`} texto={ctx.equipe ? "Cole a lista do programa de faixas em “Importar lista” ou cadastre uma por uma em “Nova técnica”. O vídeo do YouTube é achado sozinho." : "Quando o professor cadastrar as técnicas, elas aparecem aqui com vídeo."} />}
 
       {tAberta && (
         <CartaoTecnica t={tAberta} cor={cor(tAberta.faixa)} modalidade={mod?.nome} onFechar={() => setAberta(null)}

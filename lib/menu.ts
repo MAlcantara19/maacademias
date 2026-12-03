@@ -10,7 +10,7 @@ export const GRUPOS = ["Tatame", "Alunos", "Dinheiro", "Competição", "Academia
 
 // Pouco usados: começam escondidos (dá para mostrar no editor do menu)
 export const OCULTOS_PADRAO: Record<"equipe" | "aluno", string[]> = {
-  equipe: ["qrcodes", "lista-presenca", "telao", "totem", "cronometro", "recordes", "exame-lote"],
+  equipe: ["qrcodes", "lista-presenca", "telao", "totem", "cronometro", "recordes", "exame-lote", "retrospectiva"],
   aluno: [],
 };
 
@@ -37,14 +37,17 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "avisos", href: `${base}/avisos`, rotulo: "Avisos", icone: "📣", g: "Alunos" },
         { id: "notificacoes", href: `${base}/notificacoes`, rotulo: "Notificações", icone: "🔔", g: "Alunos" },
         { id: "aniversarios", href: `${base}/aniversarios`, rotulo: "Aniversariantes", icone: "🎂", g: "Alunos" },
+        { id: "retrospectiva", href: `${base}/retrospectiva`, rotulo: "Retrospectiva do ano", icone: "🎉", g: "Alunos" },
         { id: "mensalidades", href: `${base}/mensalidades`, rotulo: "Mensalidades", icone: "💳", m: "mensalidades", g: "Dinheiro" },
         ...(repasses ? [{ id: "repasses", href: `${base}/mensalidades?aba=repasses`, rotulo: "Repasses", icone: "💸", m: "mensalidades", g: "Dinheiro" }] : []),
         { id: "relatorio", href: `${base}/relatorio`, rotulo: "Relatório do mês", icone: "📊", g: "Dinheiro" },
+        { id: "painel", href: `${base}/painel`, rotulo: "Painel do dono", icone: "📈", g: "Dinheiro" },
         { id: "campeonatos", href: `${base}/campeonatos`, rotulo: "Campeonatos", icone: "🥇", m: "campeonatos", g: "Competição" },
         { id: "ranking", href: `${base}/ranking`, rotulo: "Ranking", icone: "📊", m: "ranking", g: "Competição" },
         { id: "recordes", href: `${base}/recordes`, rotulo: "Recordes", icone: "🏆", g: "Competição" },
         { id: "feed", href: `${base}/feed`, rotulo: "Feed", icone: "📸", m: "feed", g: "Academia" },
         { id: "gestao", href: `${base}/gestao`, rotulo: "Turmas e equipe", icone: "🗂️", g: "Academia" },
+        { id: "cadastros", href: `${base}/cadastros`, rotulo: "Cadastro geral", icone: "🗃️", g: "Academia" },
         { id: "config", href: `${base}/config`, rotulo: "Personalizar academia", icone: "🎨", g: "Academia", fixo: true },
         { id: "novidades", href: "/novidades", rotulo: "Novidades do app", icone: "🆕", g: "Academia" },
       ]
@@ -52,6 +55,7 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "inicio", href: base, rotulo: "Início", icone: "🏠", fixo: true },
         { id: "turmas", href: `${base}/turmas`, rotulo: "Turmas", icone: "👥" },
         { id: "carteirinha", href: `${base}/carteirinha`, rotulo: "Carteirinha", icone: "💳", m: "carteirinha" },
+        { id: "retrospectiva", href: `${base}/retrospectiva`, rotulo: "Meu ano no tatame", icone: "🎉" },
         { id: "meu", href: `${base}/meu`, rotulo: ctx.meusAlunos?.length > 1 || !ctx.meusAlunos?.[0]?.eu ? "Meus atletas" : "Meu perfil", icone: "🥋" },
         { id: "feed", href: `${base}/feed`, rotulo: "Feed", icone: "📸", m: "feed" },
         { id: "ranking", href: `${base}/ranking`, rotulo: "Ranking", icone: "🏆", m: "ranking" },
@@ -75,6 +79,7 @@ export function permitidos(ctx: any, base: string): ItemMenu[] {
     .filter((i) => i.id !== "feed" || liberado(a, "feed") || liberado(a, "galeria"))
     .filter((i) => i.id !== "relatorio" || (ctx.admin && liberado(a, "relatorio")))
     .filter((i) => i.id !== "config" || ctx.admin)
+    .filter((i) => i.id !== "painel" || ctx.admin)
     .filter((i) => !(ctx.equipe && !ctx.admin && ["mensalidades", "repasses"].includes(i.id) && !a.professor_ve_mensalidades && !a.mensalidade_por_professor))
     .map((i) => (ctx.equipe && !ctx.admin && i.id === "gestao" ? { ...i, rotulo: "Minhas turmas" } : i))
     .map((i) => (i.id === "feed" && a.modulos?.feed === false ? { ...i, rotulo: "Galeria", icone: "📁" } : i));

@@ -1,4 +1,6 @@
 "use client";
+import { Vazio } from "@/components/Vazio";
+import { comDesfazer, useMsg } from "@/lib/toast";
 import { useEffect, useState } from "react";
 import { LeituraAviso, ResultadoEnquete } from "@/components/CienteAviso";
 import { useCtx } from "@/lib/contexto";
@@ -22,15 +24,18 @@ export default function Avisos() {
   const ctx = useCtx();
   const sb = supabaseNavegador();
   const [lista, setLista] = useState<any[]>([]);
+  const [carregou, setCarregou] = useState(false);
   const [turmas, setTurmas] = useState<any[]>([]);
   const [mods, setMods] = useState<any[]>([]);
   const [novo, setNovo] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  // busca rápida: "aviso" abre direto o formulário
+  useEffect(() => { if (new URLSearchParams(location.search).get("novo") === "1") setNovo({ escopo: "geral" }); }, []);
+  const [msg, setMsg] = useMsg();
 
   async function carregar() {
     const { data } = await sb.from("avisos").select("*, turmas(nome), modalidades(nome)").eq("academia_id", ctx.academia.id)
       .order("fixado", { ascending: false }).order("criado_em", { ascending: false });
-    setLista(data || []);
+    setLista(data || []); setCarregou(true);
   }
   useEffect(() => {
     carregar();
@@ -56,9 +61,11 @@ export default function Avisos() {
       : agendado ? `⏰ Aviso agendado para ${dataHoraBR(agendado)}. Ele chega sozinho no celular de todos nessa hora.` : opcoes.length >= 2 ? "🗳️ Enquete publicada." : "Aviso publicado.");
     setNovo(null); carregar();
   }
-  async function apagar(id: string) {
-    if (!confirm("Apagar este aviso?")) return;
-    await sb.from("avisos").delete().eq("id", id); carregar();
+  // some na hora; só apaga de verdade se ninguém tocar em "Desfazer"
+  function apagar(id: string) {
+    const antes = lista;
+    setLista((l) => l.filter((a) => a.id !== id));
+    comDesfazer("Aviso apagado.", () => sb.from("avisos").delete().eq("id", id), { aoDesfazer: () => setLista(antes) });
   }
   async function lembrar(a: any) {
     const { data, error } = await sb.rpc("lembrar_aviso", { p_aviso: a.id });
@@ -146,7 +153,7 @@ export default function Avisos() {
             </div>
           </li>
         ))}
-        {!lista.length && <p className="text-suave">Nenhum aviso publicado.</p>}
+        {carregou && !lista.length && !novo && <li><Vazio icone="📢" titulo="Nenhum aviso ainda" texto="Treino cancelado, evento, enquete rápida: o aviso chega como notificação no celular de todo mundo." acao={{ rotulo: "Escrever o primeiro aviso", onClick: () => setNovo({ escopo: "geral" }) }} /></li>}
       </ul>
     </div>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { BotaoNovaSenha, HistoricoSenhas } from "@/components/NovaSenha";
 import { AcessoPronto, gerarConvite, type Acesso } from "@/components/AcessoPronto";
 import { MetaSemana } from "@/components/MetaSemana";
@@ -11,6 +12,10 @@ import { supabaseNavegador } from "@/lib/supabase/client";
 import { MOTIVOS_AUSENCIA, abrirAnexo, dataBR, dinheiro, hojeISO, primeiroNome, whatsapp } from "@/lib/util";
 import { Avatar } from "@/components/Avatar";
 import { Faixa } from "@/components/Faixa";
+import { FaixaDesenho } from "@/components/FaixaDesenho";
+import { FigurinhaAtleta } from "@/components/FigurinhaAtleta";
+import { Esqueleto } from "@/components/Esqueleto";
+import { grausDaFaixa } from "@/lib/faixasArtes";
 import { Barra } from "@/components/Grafico";
 import { ComparaPeso } from "@/components/ComparaPeso";
 import { CategoriaPeso } from "@/components/CategoriaPeso";
@@ -42,7 +47,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
   const [x, setX] = useState<any>({});
   const [form, setForm] = useState<any>({});
   const [aberto, setAberto] = useState("");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [login, setLogin] = useState<any>(null);
   const [acesso, setAcesso] = useState<Acesso | null>(null);
   const meu = ctx.meusAlunos.some((m) => m.id === id);
@@ -58,7 +63,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
       sb.from("ausencias").select("*").eq("membro_id", id).order("de", { ascending: false }).limit(10),
       sb.from("pendencias").select("*").eq("membro_id", id).order("criada_em", { ascending: false }),
       sb.from("matriculas").select("*, turmas(nome, modalidade_id, horarios(dia_semana, hora_inicio, hora_fim))").eq("membro_id", id),
-      sb.from("modalidades").select("id, nome, graduacoes, cores_graduacoes").eq("academia_id", ctx.academia.id),
+      sb.from("modalidades").select("*").eq("academia_id", ctx.academia.id),
       ctx.equipe ? sb.from("turmas").select("id, nome").eq("academia_id", ctx.academia.id).eq("ativa", true) : Promise.resolve({ data: [] }),
       sb.from("carteirinhas").select("*").eq("membro_id", id).order("ano", { ascending: false }),
       sb.from("perfis").select("*").eq("id", p.perfil_id).maybeSingle(),
@@ -81,7 +86,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
   useEffect(() => { carregar(); }, [id]); // eslint-disable-line
 
   if (a === false) return <p className="text-suave">Aluno não encontrado ou sem permissão para ver.</p>;
-  if (!a) return <p className="text-suave">Carregando…</p>;
+  if (!a) return <Esqueleto tipo="ficha" />;
 
   const f = (k: string, v: any) => setForm((s: any) => ({ ...s, [k]: v }));
   const fechar = () => { setAberto(""); setForm({}); carregar(); };
@@ -295,6 +300,11 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
         </Bloco>
       )}
 
+      {/* Cartão de atleta (figurinha) e retrospectiva do ano */}
+      <Bloco titulo="⭐ Cartão de atleta" acao={<Link href={`${base}/retrospectiva?membro=${id}`} className="btn-sec text-sm">🎉 Retrospectiva do ano</Link>}>
+        <FigurinhaAtleta membroId={id} academia={ctx.academia} cor={ctx.academia.cores?.primaria || "#7c3aed"} />
+      </Bloco>
+
       {/* Linha do tempo: presença, peso, faixas e campeonatos num gráfico só */}
       <Bloco titulo="📈 Linha do tempo">
         <LinhaDoTempo membroId={id} entrou={a.aluno_desde} medidas={x.medidas || []} graduacoes={x.graduacoes || []} />
@@ -354,7 +364,17 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
                 <option value="" disabled>Faixa</option>
                 {(x.modalidades.find((m: any) => m.id === form.modalidade)?.graduacoes || []).map((g: string) => <option key={g}>{g}</option>)}
               </select>
-              <input className="campo" type="number" min="0" max="10" placeholder="Grau" onChange={(e) => f("grau", e.target.value)} />
+              {(() => {
+                const m = x.modalidades.find((y: any) => y.id === form.modalidade);
+                const g = m && form.faixa ? grausDaFaixa(m.graduacoes || [], m.faixas_info, form.faixa, m.graus_max ?? 4) : null;
+                const op = !g ? [0] : g.tipo === "dan" ? Array.from({ length: g.ate - g.de + 1 }, (_, k) => g.de + k) : Array.from({ length: g.max + 1 }, (_, k) => k);
+                return (
+                  <select className="campo" value={form.grau ?? ""} onChange={(e) => f("grau", e.target.value)} disabled={!g} aria-label="Grau">
+                    <option value="">{g?.tipo === "dan" ? "Dan…" : "Grau…"}</option>
+                    {op.map((n) => <option key={n} value={n}>{g?.tipo === "dan" ? `${n}º ${g.palavra}` : n === 0 ? "Sem grau" : `${n} grau${n > 1 ? "s" : ""}`}</option>)}
+                  </select>
+                );
+              })()}
               <input className="campo" type="date" defaultValue={hojeISO()} onChange={(e) => f("data", e.target.value)} />
               <input className="campo col-span-2" placeholder="Observação (opcional)" onChange={(e) => f("obs", e.target.value)} />
               <button className="btn col-span-2" onClick={salvarGraduacao}>Salvar graduação</button>
@@ -365,13 +385,13 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
               const i = (g.modalidades?.graduacoes || []).indexOf(g.faixa);
               const cor = g.modalidades?.cores_graduacoes?.[i];
               return (
-                <li key={g.id}>
-                  <div className="flex justify-between text-sm">
-                    <span className="font-semibold">{g.modalidades?.nome}: {g.faixa}{g.grau ? ` · ${g.grau}º grau` : ""}</span>
-                    <span className="text-suave">{dataBR(g.data)}{liberado(ctx.academia, "certificado") && <> · <Link className="underline" href={`${base}/certificado/${g.id}`}>certificado</Link></>}</span>
-                  </div>
-                  <Faixa cor={cor} graus={g.grau} altura={10} className="mt-1" />
-                  {g.observacao && <p className="mt-1 text-xs text-suave">{g.observacao}</p>}
+                <li key={g.id} className="flex items-center gap-3">
+                  <span className="shrink-0 rounded-xl bg-white/90 p-1"><FaixaDesenho cor={cor} faixa={g.faixa} modalidade={g.modalidades?.nome} graus={g.grau} largura={88} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">Faixa {String(g.faixa).toLowerCase()}{g.grau ? ` · ${g.grau}º ${grausDaFaixa(g.modalidades?.graduacoes || [], null, g.faixa).tipo === "dan" && !g.modalidades?.nome?.match(/jiu/i) ? "dan" : "grau"}` : ""}</span>
+                    <span className="block text-sm text-suave">{g.modalidades?.nome} · {dataBR(g.data)}{liberado(ctx.academia, "certificado") && <> · <Link className="underline" href={`${base}/certificado/${g.id}`}>certificado</Link></>}</span>
+                    {g.observacao && <span className="block text-xs text-suave">{g.observacao}</span>}
+                  </span>
                 </li>
               );
             })}

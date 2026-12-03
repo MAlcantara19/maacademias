@@ -127,6 +127,10 @@ export function SeletorFoto({ onPronto, formato = 1, transparente = false, rotul
       <label className={`${className} cursor-pointer`}>{rotulo}
         <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setArq(f); }} />
       </label>
+      {/* no celular abre direto a câmera (frontal), com o mesmo recorte depois */}
+      <label className={`${className} cursor-pointer`}>📷 Tirar foto
+        <input type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setArq(f); }} />
+      </label>
       <ColarImagem onImagem={setArq} />
       <span className="hidden self-center text-xs text-suave sm:inline">ou arraste a foto aqui</span>
       {arq && <RecortarFoto arquivo={arq} formato={formato} transparente={transparente} onCancelar={() => setArq(null)} onPronto={(f) => { setArq(null); onPronto(f); }} />}

@@ -6,6 +6,7 @@ import { supabaseNavegador } from "@/lib/supabase/client";
 import { comprimir } from "@/lib/imagem";
 import { AssinaturaPad } from "@/components/AssinaturaPad";
 import { CamposSaude } from "@/components/FichaSaude";
+import { mascaraTelefone, emailValido, telefoneValido } from "@/lib/util";
 import { TERMOS, cpfValido, hashTexto, idade as calcIdade, mascaraCpf, textoDoTermo } from "@/lib/termosCadastro";
 
 // PRÉ-MATRÍCULA: a própria pessoa (ou o responsável) preenche a ficha completa
@@ -209,8 +210,8 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
         {menor && <p className="rounded-xl bg-painel2 p-2 text-sm">👨‍👧 Menor de 18 anos: o responsável preenche a etapa 2 e assina os termos.</p>}
         {!menor && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <div><label className="rotulo">E-mail (será seu login) *</label><input type="email" className="campo" value={f.email || ""} onChange={(e) => muda("email", e.target.value)} /></div>
-            <div><label className="rotulo">WhatsApp *</label><input type="tel" className="campo" placeholder="(24) 99999-9999" value={f.telefone || ""} onChange={(e) => muda("telefone", e.target.value)} /></div>
+            <div><label className="rotulo">E-mail (será seu login) *</label><input type="email" className="campo" value={f.email || ""} onChange={(e) => muda("email", e.target.value)} />{!emailValido(f.email) && <p className="mt-1 text-xs text-erro">Confira o e-mail: parece incompleto.</p>}</div>
+            <div><label className="rotulo">WhatsApp *</label><input type="tel" inputMode="tel" className="campo" placeholder="(24) 99999-9999" value={mascaraTelefone(f.telefone)} onChange={(e) => muda("telefone", mascaraTelefone(e.target.value))} />{f.telefone && String(f.telefone).replace(/\D/g, "").length >= 10 && !telefoneValido(f.telefone) && <p className="mt-1 text-xs text-erro">Confira o número com DDD.</p>}</div>
           </div>
         )}
         <p className="rotulo mb-0">Endereço *</p>
@@ -253,8 +254,8 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
             <div><label className="rotulo">Parentesco *</label>
               <select className="campo" value={r.parentesco || ""} onChange={(e) => mudaR("parentesco", e.target.value)}><option value="">Escolha…</option>{PARENTESCOS.map((x) => <option key={x}>{x}</option>)}</select>
             </div>
-            <div><label className="rotulo">WhatsApp *</label><input type="tel" className="campo" value={r.telefone || ""} onChange={(e) => mudaR("telefone", e.target.value)} /></div>
-            <div><label className="rotulo">E-mail (será o login) *</label><input type="email" className="campo" value={r.email || ""} onChange={(e) => mudaR("email", e.target.value)} /></div>
+            <div><label className="rotulo">WhatsApp *</label><input type="tel" inputMode="tel" className="campo" placeholder="(24) 99999-9999" value={mascaraTelefone(r.telefone)} onChange={(e) => mudaR("telefone", mascaraTelefone(e.target.value))} /></div>
+            <div><label className="rotulo">E-mail (será o login) *</label><input type="email" className="campo" value={r.email || ""} onChange={(e) => mudaR("email", e.target.value)} />{!emailValido(r.email) && <p className="mt-1 text-xs text-erro">Confira o e-mail: parece incompleto.</p>}</div>
           </div>
           {r.cpf?.length === 11 && !cpfValido(r.cpf) && <p className="text-xs text-erro">CPF inválido</p>}
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!r.endereco_igual} onChange={(e) => mudaR("endereco_igual", e.target.checked)} /> Mesmo endereço do aluno</label>

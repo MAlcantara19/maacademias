@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { useEffect, useMemo, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -14,7 +15,7 @@ export function NovoAluno({ onFechar }: { onFechar: () => void }) {
   const [turmas, setTurmas] = useState<any[]>([]);
   const [mods, setMods] = useState<any[]>([]);
   const [f, setF] = useState<any>({ sexo: "M", turmas: [] as string[], grau: 0 });
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [salvando, setSalvando] = useState(false);
   const [colar, setColar] = useState<string | null>(null);
   const [pronto, setPronto] = useState<any>(null);

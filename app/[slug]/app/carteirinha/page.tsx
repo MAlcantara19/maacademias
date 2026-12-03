@@ -6,9 +6,24 @@ import { useSearchParams } from "next/navigation";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { abrirAnexo, dataBR, hojeISO } from "@/lib/util";
-import { CartaoAluno, MODELOS_CARTAO, VersoCartao, type ConfigCartao } from "@/components/CartaoAluno";
+import { CAMPOS_CARTAO, CartaoAluno, CartaoNaTela, MODELOS_CARTAO, VersoCartao, modeloDoCartao, temaDoCartao, type ConfigCartao } from "@/components/CartaoAluno";
 import { liberado } from "@/lib/planos";
 import { QR } from "@/components/QR";
+import { useMsg } from "@/lib/toast";
+import { Esqueleto } from "@/components/Esqueleto";
+
+// Chavinha liga/desliga
+function Chave({ on, rotulo, onClick, bloqueada }: { on: boolean; rotulo: string; onClick: () => void; bloqueada?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={onClick} disabled={bloqueada}
+      className="flex items-center justify-between gap-3 rounded-xl bg-painel2 px-3 py-2 text-left text-sm disabled:opacity-50">
+      <span>{rotulo}{bloqueada ? " 🔒" : ""}</span>
+      <span className="relative inline-block h-5 w-9 shrink-0 rounded-full transition" style={{ background: on ? "var(--color-ok)" : "var(--color-linha, #64748b55)" }}>
+        <span className="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all" style={{ left: on ? "1.1rem" : "0.15rem" }} />
+      </span>
+    </button>
+  );
+}
 
 function Carteirinha() {
   const ctx = useCtx();
@@ -26,13 +41,17 @@ function Carteirinha() {
   // o que o plano não tem não vale, mesmo que esteja salvo
   const cfgValida: ConfigCartao = {
     ...cfg,
-    modelo: podeModelos ? cfg.modelo : "classico",
+    modelo: podeModelos ? modeloDoCartao(cfg) : "cartao",
+    tema: podeModelos ? temaDoCartao(cfg) : "escuro",
     cor: podeModelos ? cfg.cor : undefined,
     nascimento: podeModelos ? cfg.nascimento : true, desde: podeModelos ? cfg.desde : true, modalidade: podeModelos ? cfg.modalidade : true, qr: podeModelos ? cfg.qr : true,
+    nome_completo: podeModelos ? cfg.nome_completo : true, faixa: podeModelos ? cfg.faixa : true,
     fundo_foto: cfg.fundo_foto, verso: podeCompleta && cfg.verso,
   };
   async function salvarModelo() {
-    const { error } = await sb.from("academias").update({ carteirinha: cfg }).eq("id", ctx.academia.id);
+    const novo = { ...cfg, modelo: modeloDoCartao(cfg), tema: temaDoCartao(cfg) }; // modelos antigos viram "Cartão"
+    const { error } = await sb.from("academias").update({ carteirinha: novo }).eq("id", ctx.academia.id);
+    if (!error) setCfg(novo);
     setMsg(error ? error.message : "Modelo da carteirinha salvo para todos os alunos.");
     if (!error) setEditando(false);
   }
@@ -41,7 +60,7 @@ function Carteirinha() {
   const [p, setP] = useState<any>(null);
   const [cartoes, setCartoes] = useState<any[]>([]);
   const [fed, setFed] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const ano = Number(hojeISO().slice(0, 4));
   const cor = ctx.academia.cores?.primaria || "#7c3aed";
 
@@ -50,9 +69,11 @@ function Carteirinha() {
       .then(({ data }) => { setOpcoes((data || []).map((d: any) => ({ id: d.membro_id, nome: d.nome }))); if (!alunoId && data?.[0]) setAlunoId(data[0].membro_id); });
   }, []); // eslint-disable-line
 
+  const [carregando, setCarregando] = useState(true);
   async function carregar() {
-    if (!alunoId) return;
+    if (!alunoId) return setCarregando(false);
     const { data } = await sb.from("painel_alunos").select("*").eq("membro_id", alunoId).maybeSingle();
+    setCarregando(false);
     const { data: perfil } = data ? await sb.from("perfis").select("foto_carteirinha_url").eq("id", data.perfil_id).maybeSingle() : { data: null };
     setP(data ? { ...data, foto: perfil?.foto_carteirinha_url || data.foto_url } : null);
     const { data: c } = await sb.from("carteirinhas").select("*").eq("membro_id", alunoId).order("ano", { ascending: false });
@@ -214,6 +235,7 @@ function Carteirinha() {
         </select>
       )}
 
+      {!p && carregando && <Esqueleto tipo="cartoes" />}
       {p && (
         <>
           {/* Papel de parede (fica fora da tela; só aparece na imagem gerada) */}
@@ -232,14 +254,15 @@ function Carteirinha() {
             </div>
           )}
 
-          {/* O cartão */}
-          <div className="flex flex-wrap gap-4 overflow-x-auto">
-            <CartaoAluno ref={cartao} academia={ctx.academia} p={p} cfg={cfgValida} ano={ano} codigo={ativa?.codigo || p.membro_id} />
-            {cfgValida.verso && <VersoCartao ref={verso} academia={ctx.academia} cfg={cfgValida} ano={ano} />}
+          {/* O cartão (na tela: brilho holográfico e toque para virar; a imagem baixada sai sem o brilho) */}
+          <div className="flex justify-center overflow-x-auto py-2 sm:justify-start">
+            <CartaoNaTela
+              frente={<CartaoAluno ref={cartao} academia={ctx.academia} p={p} cfg={cfgValida} ano={ano} codigo={ativa?.codigo || p.membro_id} />}
+              verso={cfgValida.verso ? <VersoCartao ref={verso} academia={ctx.academia} cfg={cfgValida} ano={ano} /> : undefined} />
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button className="btn" onClick={baixar}>Baixar imagem</button>
+            <button className="btn" onClick={baixar}>⬇️ Baixar imagem</button>
             <button className="btn-sec" onClick={papelDeParede} disabled={gerandoFundo}>{gerandoFundo ? "Gerando…" : "📱 Papel de parede (tela de bloqueio)"}</button>
             {ctx.equipe && <button className="btn-sec" onClick={salvarHistorico}>Salvar {ano} no histórico</button>}
             {ctx.admin && <button className="btn-sec" onClick={() => setEditando(!editando)}>🎨 Personalizar modelo</button>}
@@ -252,24 +275,45 @@ function Carteirinha() {
               <h2 className="text-2xl font-bold">Modelo da carteirinha</h2>
               <p className="text-sm text-suave">Vale para todos os alunos. A prévia acima muda na hora.</p>
 
-              {podeModelos ? (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {MODELOS_CARTAO.map((m) => (
-                    <button key={m.id} onClick={() => setCfg({ ...cfg, modelo: m.id })} className="rounded-xl border-2 p-3 text-left"
-                      style={{ borderColor: (cfg.modelo || "classico") === m.id ? "var(--cor)" : "var(--color-linha)" }}>
-                      <span className="block font-semibold">{m.nome}</span><span className="text-xs text-suave">{m.texto}</span>
+              <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+                {MODELOS_CARTAO.map((m) => {
+                  const ativo = modeloDoCartao(cfg) === m.id;
+                  return (
+                    <button key={m.id} type="button" disabled={!podeModelos && m.id !== "cartao"} onClick={() => setCfg({ ...cfg, modelo: m.id })}
+                      className="flex flex-col items-center gap-2 rounded-xl border-2 p-3 text-center disabled:opacity-50"
+                      style={{ borderColor: ativo ? "var(--cor)" : "var(--color-linha)" }}>
+                      {/* desenhinho do formato */}
+                      {m.id === "cartao" ? (
+                        <span className="flex h-14 w-[88px] gap-1.5 rounded-md bg-painel2 p-1.5" aria-hidden>
+                          <span className="h-full w-6 rounded-sm" style={{ background: "var(--cor)", opacity: 0.7 }} />
+                          <span className="flex flex-1 flex-col gap-1"><span className="h-1.5 w-full rounded-sm bg-linha" /><span className="h-1.5 w-2/3 rounded-sm bg-linha" /><span className="mt-auto h-1.5 w-1/2 rounded-sm bg-linha" /></span>
+                        </span>
+                      ) : (
+                        <span className="flex h-[88px] w-14 flex-col items-center gap-1 rounded-md bg-painel2 p-1.5" aria-hidden>
+                          <span className="h-8 w-7 rounded-sm" style={{ background: "var(--cor)", opacity: 0.7 }} />
+                          <span className="h-1.5 w-9 rounded-sm bg-linha" /><span className="h-1 w-6 rounded-sm bg-linha" /><span className="mt-auto h-1.5 w-full rounded-sm bg-linha" />
+                        </span>
+                      )}
+                      <span><span className="block font-semibold">{m.nome}{!podeModelos && m.id !== "cartao" ? " 🔒" : ""}</span><span className="text-xs text-suave">{m.texto}</span></span>
                     </button>
-                  ))}
-                </div>
-              ) : <p className="text-sm text-suave">Modelo: Clássico.</p>}
-
-              <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                <label className="flex items-center gap-2"><input type="checkbox" checked={cfg.logo !== false} onChange={(e) => setCfg({ ...cfg, logo: e.target.checked })} /> Mostrar a logo</label>
-                {podeModelos && ([["nascimento", "Nascimento"], ["desde", "Aluno desde"], ["modalidade", "Modalidade"], ["qr", "QR Code"]] as const).map(([k, r]) => (
-                  <label key={k} className="flex items-center gap-2"><input type="checkbox" checked={(cfg as any)[k] !== false} onChange={(e) => setCfg({ ...cfg, [k]: e.target.checked })} /> {r}</label>
-                ))}
-                {podeModelos && <label className="flex items-center gap-2">Cor <input type="color" value={cfg.cor || ctx.academia.cores?.primaria || "#7c3aed"} onChange={(e) => setCfg({ ...cfg, cor: e.target.value })} /></label>}
+                  );
+                })}
               </div>
+
+              <div>
+                <p className="mb-2 text-sm font-semibold">O que aparece na frente</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {CAMPOS_CARTAO.map(([k, r]) => (
+                    <Chave key={k} rotulo={r} on={(cfg as any)[k] !== false} bloqueada={!podeModelos && k !== "logo"} onClick={() => setCfg({ ...cfg, [k]: (cfg as any)[k] === false })} />
+                  ))}
+                  <Chave rotulo="Fundo claro (estilo documento)" on={temaDoCartao(cfg) === "claro"} bloqueada={!podeModelos}
+                    onClick={() => setCfg({ ...cfg, tema: temaDoCartao(cfg) === "claro" ? "escuro" : "claro" })} />
+                  <Chave rotulo="Verso com as informações da academia" on={!!cfg.verso} bloqueada={!podeCompleta} onClick={() => setCfg({ ...cfg, verso: !cfg.verso })} />
+                </div>
+                {!podeModelos && <p className="mt-2 text-xs text-suave">🔒 Crachá e as chavinhas ficam nos planos com modelos de carteirinha.</p>}
+                <p className="mt-2 text-xs text-suave">A data de nascimento não aparece: só o ano. A faixa sai desenhada com os graus do jeito da modalidade (judô na ponta, jiu-jitsu na ponteira).</p>
+              </div>
+              {podeModelos && <label className="flex items-center gap-2 text-sm">Cor de destaque <input type="color" value={cfg.cor || ctx.academia.cores?.primaria || "#7c3aed"} onChange={(e) => setCfg({ ...cfg, cor: e.target.value })} /></label>}
               <div className="space-y-2 rounded-xl bg-painel2 p-3 text-sm">
                 <p className="font-semibold">🖼️ Fundo da carteirinha</p>
                 <div className="flex flex-wrap gap-2">
@@ -294,10 +338,10 @@ function Carteirinha() {
               </div>
               <input className="campo" maxLength={60} placeholder="Frase no rodapé (opcional), ex.: Disciplina dentro e fora do tatame" value={cfg.frase || ""} onChange={(e) => setCfg({ ...cfg, frase: e.target.value })} />
 
-              {podeCompleta && (
-                <div className="space-y-2 rounded-xl bg-painel2 p-3 text-sm">
-                  <label className="flex items-center gap-2"><input type="checkbox" checked={!!cfg.verso} onChange={(e) => setCfg({ ...cfg, verso: e.target.checked })} /> Gerar o verso (contatos e regras)</label>
-                  {cfg.verso && <textarea className="campo min-h-20" maxLength={240} placeholder="Texto do verso (regras, recado…)" value={cfg.verso_texto || ""} onChange={(e) => setCfg({ ...cfg, verso_texto: e.target.value })} />}
+              {podeCompleta && cfg.verso && (
+                <div className="space-y-1 rounded-xl bg-painel2 p-3 text-sm">
+                  <p className="font-semibold">Texto do verso</p>
+                  <textarea className="campo min-h-20" maxLength={240} placeholder="Regras, recado… (endereço, WhatsApp e Instagram entram sozinhos)" value={cfg.verso_texto || ""} onChange={(e) => setCfg({ ...cfg, verso_texto: e.target.value })} />
                 </div>
               )}
 

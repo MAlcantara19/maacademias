@@ -1,4 +1,6 @@
 "use client";
+import { Vazio } from "@/components/Vazio";
+import { useMsg } from "@/lib/toast";
 import { comprimir } from "@/lib/imagem";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -16,7 +18,7 @@ export default function Pendencias() {
   const [massa, setMassa] = useState<any>(null);
   const [alvos, setAlvos] = useState<{ turmas: any[]; mods: any[] }>({ turmas: [], mods: [] });
   const [resp, setResp] = useState<any>({});
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
 
   async function carregar() {
     let q = sb.from("pendencias").select("*, membros!membro_id(perfis(nome, apelido))").neq("status", "resolvida").order("criada_em", { ascending: false });
@@ -126,7 +128,7 @@ export default function Pendencias() {
               </div>
             </li>
           ))}
-          {!ausencias.length && <p className="text-suave">Nenhuma ausência esperando avaliação.</p>}
+          {!ausencias.length && <li><Vazio compacto icone="✅" titulo="Tudo em dia" texto="Nenhuma ausência esperando avaliação." /></li>}
         </ul>
       ) : (
         <ul className="space-y-2">

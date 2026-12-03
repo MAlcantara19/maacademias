@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { useEffect, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -15,7 +16,7 @@ export function PixEPlanos({ mods, planos, equipe, onMudou }: { mods: any[]; pla
   const [form, setForm] = useState<Record<string, any>>({});
   const [meuPix, setMeuPix] = useState({ chave: "", nome: "" });
   const [novo, setNovo] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
 
   useEffect(() => {
     setForm(Object.fromEntries(mods.map((m) => [m.id, { cobrador_id: m.cobrador_id || "", pix_chave: m.pix_chave || "", pix_nome: m.pix_nome || "" }])));

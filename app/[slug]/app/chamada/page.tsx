@@ -1,4 +1,6 @@
 "use client";
+import { Vazio } from "@/components/Vazio";
+import { useMsg } from "@/lib/toast";
 import { comprimir } from "@/lib/imagem";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -66,7 +68,7 @@ function Chamada() {
   const [porVoz, setPorVoz] = useState<string[]>([]);
   const rec = useRef<any>(null);
   const ouvindoRef = useRef(false);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   // informações extras de cada aluno: idade/menor, cadastro pendente e alerta de saúde
   const [idades, setIdades] = useState<Record<string, number | null>>({});
   const [pend, setPend] = useState<Record<string, string[]>>({});
@@ -763,7 +765,7 @@ function Chamada() {
               </li>
             );
           })}
-          {alunos.length === 0 && <p className="text-suave">Nenhum aluno matriculado nesta turma.</p>}
+          {alunos.length === 0 && <li className="sm:col-span-2"><Vazio compacto icone="👥" titulo="Nenhum aluno matriculado nesta turma" texto="Matricule os alunos na turma (na ficha do aluno ou em Turmas) e eles aparecem aqui para a chamada." /></li>}
           {alunos.length > 0 && visiveis.length === 0 && <p className="text-suave">Ninguém nesse filtro.</p>}
         </ul>
       )}

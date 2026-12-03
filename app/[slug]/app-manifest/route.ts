@@ -28,11 +28,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     icons: icones,
     // atalhos: segure o ícone do app
     shortcuts: [
+      { name: "Fazer a chamada", short_name: "Chamada", url: `/${slug}/app/chamada`, icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+      { name: "Mensalidades", short_name: "Mensalidades", url: `/${slug}/app/mensalidades`, icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+      { name: "Alunos", short_name: "Alunos", url: `/${slug}/app/alunos`, icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
       { name: "Minha carteirinha", short_name: "Carteirinha", url: `/${slug}/app/carteirinha`, icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
-      { name: "Minhas turmas", short_name: "Turmas", url: `/${slug}/app/turmas`, icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
-      { name: "Chamada", short_name: "Chamada", url: `/${slug}/app/chamada`, icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
-    ],
-  };
+    ],  };
   return new NextResponse(JSON.stringify(manifesto), {
     headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" },
   });

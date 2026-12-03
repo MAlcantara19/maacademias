@@ -1,4 +1,5 @@
 "use client";
+import { comDesfazer, useMsg } from "@/lib/toast";
 import { AbasTecnicas } from "@/components/AbasTecnicas";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -16,7 +17,7 @@ export default function Vocabulario() {
   const [csv, setCsv] = useState<string | null>(null);
   const [copia, setCopia] = useState<any>(null);
   const [filtro, setFiltro] = useState("basica");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
 
   async function carregar() {
     const { data } = await sb.from("vocabulario").select("*").eq("academia_id", ctx.academia.id).order("lista").order("ordem");
@@ -31,9 +32,10 @@ export default function Vocabulario() {
     const { error } = form.id ? await sb.from("vocabulario").update(dados).eq("id", form.id) : await sb.from("vocabulario").insert(dados);
     setMsg(error ? error.message : "Salvo."); setForm(null); carregar();
   }
-  async function apagar(p: any) {
-    if (!confirm(`Apagar “${p.termo}”?`)) return;
-    await sb.from("vocabulario").delete().eq("id", p.id); carregar();
+  function apagar(p: any) {
+    const antes = lista;
+    setLista((l) => l.filter((x) => x.id !== p.id));
+    comDesfazer(`“${p.termo}” apagada.`, () => sb.from("vocabulario").delete().eq("id", p.id), { aoDesfazer: () => setLista(antes) });
   }
   // Colar da planilha: palavra ; grafia antiga ; significado ; categoria ; lista (basica/ampliada)
   async function importar() {

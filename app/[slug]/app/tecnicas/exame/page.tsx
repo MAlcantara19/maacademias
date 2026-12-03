@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { AbasTecnicas } from "@/components/AbasTecnicas";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
@@ -26,7 +27,7 @@ function Exame() {
   const [faixaAlvo, setFaixaAlvo] = useState("");
   const [itens, setItens] = useState<any[]>([]);
   const [exame, setExame] = useState<any>({ data: hojeISO(), resultado: "pendente", observacao: "" });
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [certificado, setCertificado] = useState("");
 
   // Abrir um exame já salvo

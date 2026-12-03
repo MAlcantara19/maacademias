@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { useEffect, useMemo, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -25,7 +26,7 @@ export default function Recordes() {
   const [alunos, setAlunos] = useState<any[]>([]);
   const [novoEx, setNovoEx] = useState<any>(null);
   const [registrar, setRegistrar] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
 
   async function carregar() {
     const [e, m] = await Promise.all([

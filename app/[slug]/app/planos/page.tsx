@@ -1,4 +1,5 @@
 "use client";
+import { comDesfazer, useMsg } from "@/lib/toast";
 import { useEffect, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -52,7 +53,7 @@ export default function Planos() {
   const [filtro, setFiltro] = useState("proximos");
   const [doBanco, setDoBanco] = useState(false);
   const [repetir, setRepetir] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
 
   async function carregar() {
     const { data } = await sb.from("planos_aula").select("*, turmas(nome)").eq("academia_id", ctx.academia.id).order("data", { ascending: true, nullsFirst: false });
@@ -78,9 +79,10 @@ export default function Planos() {
     setMsg(error ? error.message : "Plano salvo.");
     setForm(null); setDoBanco(false); carregar();
   }
-  async function apagar(p: any) {
-    if (!confirm("Apagar este plano?")) return;
-    await sb.from("planos_aula").delete().eq("id", p.id); carregar();
+  function apagar(p: any) {
+    const antes = lista;
+    setLista((l) => l.filter((x) => x.id !== p.id));
+    comDesfazer("Plano de aula apagado.", () => sb.from("planos_aula").delete().eq("id", p.id), { aoDesfazer: () => setLista(antes) });
   }
 
   // Próximas datas da turma (pelos dias dos horários) depois da data do plano

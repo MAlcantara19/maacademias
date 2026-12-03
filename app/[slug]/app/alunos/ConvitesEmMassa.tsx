@@ -4,6 +4,7 @@ import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { gerarConvite, textoDoAcesso } from "@/components/AcessoPronto";
 import { primeiroNome } from "@/lib/util";
+import { Esqueleto } from "@/components/Esqueleto";
 
 type Linha = { perfil: string; nome: string; telefone?: string | null; de: string[]; codigo?: string; erro?: string };
 const CHAVE = "ma_convites_enviados";
@@ -106,7 +107,7 @@ export function ConvitesEmMassa({ onFechar }: { onFechar: () => void }) {
           </button>
         )}
       </div>
-      {!linhas ? <p className="text-suave">Carregando…</p> : !linhas.length ? <p className="text-suave">Todo mundo aqui já tem login. 🎉</p> : (
+      {!linhas ? <Esqueleto tipo="lista" /> : !linhas.length ? <p className="text-suave">Todo mundo aqui já tem login. 🎉</p> : (
         <ul className="space-y-1.5">
           {linhas.map((l) => {
             const tel = String(l.telefone || "").replace(/\D/g, "");

@@ -1,4 +1,6 @@
 "use client";
+import { Vazio } from "@/components/Vazio";
+import { comDesfazer, useMsg } from "@/lib/toast";
 import { liberado } from "@/lib/planos";
 import { comprimir } from "@/lib/imagem";
 import { useEffect, useState } from "react";
@@ -29,11 +31,12 @@ export default function Feed() {
   const podeVideo = liberado(ctx.academia, "feed_video");
   const sb = supabaseNavegador();
   const [posts, setPosts] = useState<any[]>([]);
+  const [carregou, setCarregou] = useState(false);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [novo, setNovo] = useState<any>(null);
   const [alunos, setAlunos] = useState<any[]>([]);
   const [enviando, setEnviando] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const temFeed = ctx.academia.modulos?.feed !== false;
   const temGaleria = ctx.academia.modulos?.galeria === true;
   const [aba, setAba] = useState(temFeed ? "feed" : "galeria");
@@ -44,7 +47,7 @@ export default function Feed() {
     const { data } = await sb.from("feed_posts").select("*")
       .eq("academia_id", ctx.academia.id).order("criado_em", { ascending: false }).limit(40);
     const lista = data || [];
-    setPosts(lista);
+    setPosts(lista); setCarregou(true);
     // fotos privadas: gera links temporários de uma vez
     // a lista mostra a miniatura (leve); a foto grande só carrega ao tocar/baixar
     const privadas = lista.flatMap((p: any) => p.midias).map((m: any) => (m.tipo === "foto" && m.miniatura) || m.url)
@@ -128,9 +131,10 @@ export default function Feed() {
   async function ocultar(p: any) {
     await sb.from("posts").update({ oculto: !p.oculto }).eq("id", p.id); carregar();
   }
-  async function apagar(p: any) {
-    if (!confirm("Apagar esta publicação?")) return;
-    await sb.from("posts").delete().eq("id", p.id); carregar();
+  function apagar(p: any) {
+    const antes = posts;
+    setPosts((l) => l.filter((x) => x.id !== p.id));
+    comDesfazer("Publicação apagada.", () => sb.from("posts").delete().eq("id", p.id), { aoDesfazer: () => setPosts(antes) });
   }
 
   return (
@@ -208,7 +212,7 @@ export default function Feed() {
           </article>
         );
       })}
-      {!posts.length && <p className="text-suave">Nenhuma publicação ainda. Poste a foto do treino de hoje!</p>}
+      {carregou && !posts.length && <Vazio icone="📸" titulo="Nenhuma publicação ainda" texto="Poste a foto do treino de hoje: a turma vê, curte e comenta." acao={{ rotulo: "Postar agora", onClick: () => window.scrollTo({ top: 0, behavior: "smooth" }) }} />}
       </>}
     </div>
   );

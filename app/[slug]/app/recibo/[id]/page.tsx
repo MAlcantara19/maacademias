@@ -3,6 +3,7 @@ import { use, useEffect, useRef, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { MESES, dataBR, dinheiro } from "@/lib/util";
+import { Esqueleto } from "@/components/Esqueleto";
 
 const FORMAS: Record<string, string> = { pix: "Pix", cartao: "cartão", dinheiro: "dinheiro", outro: "outro meio" };
 
@@ -49,7 +50,7 @@ export default function Recibo({ params }: { params: Promise<{ id: string }> }) 
   }, [id]); // eslint-disable-line
 
   if (c === false) return <p className="text-suave">Recibo não encontrado.</p>;
-  if (!c) return <p className="text-suave">Carregando…</p>;
+  if (!c) return <Esqueleto tipo="ficha" />;
   if (c.status !== "paga") return <p className="text-suave">Esta mensalidade ainda não foi paga.</p>;
 
   const a = ctx.academia;

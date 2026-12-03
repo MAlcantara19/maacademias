@@ -36,7 +36,7 @@ function Lista() {
   const [turma, setTurma] = useState("");
   const [filtro, setFiltro] = useState("");
   const [ordem, setOrdem] = useState(params.get("ordem") || "nome");
-  const [novo, setNovo] = useState(false);
+  const [novo, setNovo] = useState(params.get("novo") === "1"); // busca rápida: "novo aluno"
   const [importar, setImportar] = useState(false);
   const [trazer, setTrazer] = useState(false);
   const [convites, setConvites] = useState(false);

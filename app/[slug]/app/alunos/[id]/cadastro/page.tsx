@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { BotaoNovaSenha } from "@/components/NovaSenha";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
@@ -10,6 +11,7 @@ import { comprimir } from "@/lib/imagem";
 import { FichaSaude } from "@/components/FichaSaude";
 import { AssinaturaPad } from "@/components/AssinaturaPad";
 import { TERMOS, cpfValido, hashTexto, idade, mascaraCpf, textoDoTermo } from "@/lib/termosCadastro";
+import { Esqueleto } from "@/components/Esqueleto";
 
 const PARENTESCOS = ["Mãe", "Pai", "Avó", "Avô", "Tia", "Tio", "Irmã", "Irmão", "Tutor(a) legal", "Guardião(ã)", "Outro"];
 const TIPOS_DOC: Record<string, string> = {
@@ -45,7 +47,7 @@ export default function CadastroCompleto({ params }: { params: Promise<{ slug: s
   const [ass, setAss] = useState<any[]>([]);
   const [oco, setOco] = useState<any[]>([]);
   const [grad, setGrad] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const meu = ctx.meusAlunos.some((x) => x.id === id);
   const pode = ctx.equipe || meu;
 
@@ -66,7 +68,7 @@ export default function CadastroCompleto({ params }: { params: Promise<{ slug: s
   useEffect(() => { carregar(); }, [id]); // eslint-disable-line
 
   if (!pode) return <p className="text-suave">Você não tem acesso a este cadastro.</p>;
-  if (!m || !p) return <p className="text-suave">Carregando…</p>;
+  if (!m || !p) return <Esqueleto tipo="ficha" />;
 
   const anos = idade(p.nascimento);
   const menor = anos !== null && anos < 18;
@@ -128,7 +130,7 @@ export default function CadastroCompleto({ params }: { params: Promise<{ slug: s
 function DadosPessoais({ p, setP, grad, recarregar }: any) {
   const ctx = useCtx();
   const sb = supabaseNavegador();
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const e = p.endereco_detalhe || {};
   const muda = (k: string, v: any) => setP((x: any) => ({ ...x, [k]: v }));
   const mudaEnd = (k: string, v: any) => setP((x: any) => ({ ...x, endereco_detalhe: { ...(x.endereco_detalhe || {}), [k]: v } }));
@@ -211,7 +213,7 @@ function Responsavel({ aluno, resp, recarregar, ok }: any) {
   const [acesso, setAcesso] = useState<any>(null);
   const [f, setF] = useState<any>(() => ({ ...(atual?.perfis || {}), parentesco: atual?.parentesco || "", endereco_igual: !atual?.perfis?.endereco }));
   const [aut, setAut] = useState<any[]>(aluno.autorizados_retirada || []);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const muda = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
 
   async function salvar() {
@@ -304,7 +306,7 @@ function Termos({ aluno, menor, resp, ass, recarregar, n, ok }: any) {
   const [assinante, setAssinante] = useState({ nome: menor ? r?.nome || "" : aluno.nome || "", cpf: menor ? r?.cpf || "" : aluno.cpf || "" });
   const [png, setPng] = useState<Blob | null>(null);
   const [pngMenor, setPngMenor] = useState<Blob | null>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [salvando, setSalvando] = useState(false);
 
   async function enviar(blob: Blob, sufixo: string) {
@@ -389,7 +391,7 @@ function Documentos({ aluno, menor, resp, docs, recarregar, n, ok }: any) {
   const [tipo, setTipo] = useState(menor ? "doc_responsavel" : "atestado");
   const [validade, setValidade] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const par = ((resp.find((x: any) => x.principal) || resp[0])?.parentesco || "").toLowerCase();
   const exigidos = menor ? ["doc_responsavel", "doc_aluno", ...(par && !["mãe", "mae", "pai"].includes(par) ? ["guarda"] : [])] : [];
 
@@ -493,7 +495,7 @@ function Ocorrencias({ membroId, lista, recarregar, n }: any) {
   const ctx = useCtx();
   const sb = supabaseNavegador();
   const [f, setF] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const TIPOS: Record<string, string> = { acidente: "🩹 Acidente", lesao: "🦴 Lesão", mal_estar: "🤒 Mal-estar", disciplinar: "⚠️ Disciplinar", outro: "📝 Outro" };
 
   async function salvar() {

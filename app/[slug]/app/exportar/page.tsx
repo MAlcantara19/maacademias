@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { useEffect, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -16,7 +17,7 @@ export default function Exportar() {
   const [ate, setAte] = useState(hojeISO());
   const [fotos, setFotos] = useState(true);
   const [texto, setTexto] = useState("");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [ocupado, setOcupado] = useState("");
   // trimestres (formato que prefeitura e editais costumam pedir)
   const tri = (ano: number, t: number): [string, string, string] => {

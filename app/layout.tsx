@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { RegistrarSW } from "@/components/RegistrarSW";
 import { RegistroErros } from "@/components/RegistroErros";
+import { SCRIPT_ACESSIBILIDADE } from "@/lib/acessibilidade";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://maacademias.vercel.app"),
@@ -23,8 +24,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" suppressHydrationWarning>
       <head>
+        {/* letra maior / contraste alto escolhidos no aparelho, antes de desenhar a tela */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_ACESSIBILIDADE }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link

@@ -1,10 +1,10 @@
 import { Faixa } from "./Faixa";
 
-// Foto com moldura na cor da faixa e os graus na ponteira logo abaixo.
+// Foto com moldura na cor da faixa e a faixa (com nó e graus) logo abaixo.
 // Sem foto, mostra o bonequinho padrão.
 export function Avatar({
-  foto, nome, cor, grau, tamanho = 48, mostrarFaixa = true,
-}: { foto?: string | null; nome?: string | null; cor?: string | null; grau?: number | null; tamanho?: number; mostrarFaixa?: boolean }) {
+  foto, nome, cor, grau, tamanho = 48, mostrarFaixa = true, faixa, modalidade,
+}: { foto?: string | null; nome?: string | null; cor?: string | null; grau?: number | null; tamanho?: number; mostrarFaixa?: boolean; faixa?: string | null; modalidade?: string | null }) {
   const borda = cor || "#4b5a8c";
   return (
     <div className="inline-flex shrink-0 flex-col items-center gap-1" style={{ width: tamanho }}>
@@ -15,7 +15,7 @@ export function Avatar({
       >
         {foto ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={foto} alt={nome || "Foto"} className="h-full w-full object-cover" />
+          <img src={foto} alt={nome || "Foto"} loading="lazy" decoding="async" width={tamanho} height={tamanho} className="h-full w-full object-cover" />
         ) : (
           <svg viewBox="0 0 48 48" className="h-full w-full text-suave" aria-label="Sem foto">
             <circle cx="24" cy="18" r="9" fill="currentColor" opacity=".55" />
@@ -23,7 +23,7 @@ export function Avatar({
           </svg>
         )}
       </div>
-      {mostrarFaixa && cor && <Faixa cor={cor} graus={grau || 0} altura={Math.max(5, tamanho / 9)} className="w-[90%]" />}
+      {mostrarFaixa && cor && <Faixa cor={cor} faixa={faixa} modalidade={modalidade} graus={grau || 0} altura={Math.max(5, tamanho / 9)} className="w-[90%]" />}
     </div>
   );
 }

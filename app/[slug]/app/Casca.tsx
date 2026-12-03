@@ -14,7 +14,11 @@ import { AceiteTermos } from "@/components/AceiteTermos";
 import { InstalarApp } from "@/components/InstalarApp";
 import { AberturaLogo, EfeitosTela } from "@/components/EfeitosTela";
 import { efeitoDaTemporada } from "@/lib/efeitos";
-import { EstiloFaixaCtx } from "@/lib/estiloFaixa";
+import { EstiloFaixaCtx, type ModFaixa } from "@/lib/estiloFaixa";
+import { cacheado } from "@/lib/cache";
+import { Toasts } from "@/components/Toasts";
+import { Comemoracao } from "@/components/Comemoracao";
+import { PainelAcessibilidade } from "@/components/Acessibilidade";
 import { supabaseNavegador as sbFaixa } from "@/lib/supabase/client";
 import { BarraPiloto, ContasDoAparelho, EscolhaFamilia, useGuardaConta } from "@/components/TrocaConta";
 import { removerConta } from "@/lib/contasSalvas";
@@ -29,12 +33,19 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
   const router = useRouter();
   useGuardaConta(vendoComo ? null : ctx.perfil, ctx.academia.slug);
   const [mais, setMais] = useState(false);
-  // cores das faixas da academia (para os graus coloridos do judô)
-  const [coresFaixas, setCoresFaixas] = useState<string[][]>([]);
+  // faixas de cada modalidade (desenho, 2ª cor, graus coloridos do judô). Fica guardado entre as telas.
+  const [modsFaixa, setModsFaixa] = useState<ModFaixa[]>([]);
   useEffect(() => {
-    sbFaixa().from("modalidades").select("cores_graduacoes").eq("academia_id", ctx.academia.id)
-      .then(({ data }) => setCoresFaixas((data || []).map((m: any) => m.cores_graduacoes || [])));
+    let vivo = true;
+    cacheado(`faixas:${ctx.academia.id}`, 10 * 60_000, async () => {
+      const sb = sbFaixa();
+      let r: any = await sb.from("modalidades").select("nome, graduacoes, cores_graduacoes, estilo_grau, faixas_info").eq("academia_id", ctx.academia.id).order("ordem");
+      if (r.error) r = await sb.from("modalidades").select("nome, graduacoes, cores_graduacoes").eq("academia_id", ctx.academia.id).order("ordem"); // banco sem o ATUALIZAR-36
+      return (r.data || []).map((m: any) => ({ nome: m.nome, estilo_grau: m.estilo_grau || null, graduacoes: m.graduacoes || [], cores: m.cores_graduacoes || [], info: Array.isArray(m.faixas_info) ? m.faixas_info : [] }));
+    }).then((l) => { if (vivo) setModsFaixa(l); });
+    return () => { vivo = false; };
   }, [ctx.academia.id]);
+  const coresFaixas = modsFaixa.map((m) => m.cores);
 
   // lembra a última academia aberta (o app instalado abre direto nela)
   useEffect(() => { try { localStorage.setItem("ma_ultima_academia", ctx.academia.slug); } catch { /* */ } }, [ctx.academia.slug]);
@@ -91,10 +102,12 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
 
   return (
     <ProvedorCtx value={ctx}>
-    <EstiloFaixaCtx.Provider value={{ estilo: ctx.academia.estilo_grau || "barra", cores: coresFaixas }}>
+    <EstiloFaixaCtx.Provider value={{ estilo: ctx.academia.estilo_grau || "barra", cores: coresFaixas, mods: modsFaixa }}>
       <div style={{ ["--cor" as any]: cor, ...estiloConteudo(ctx.academia, !corPropria) } as any} className="min-h-dvh bg-fundo text-texto md:flex"
         data-modo={modo} data-fonte={ctx.academia.tema?.fonte || "esportiva"}>
         {!vendoComo && <BoasVindas perfil={ctx.perfil} academia={ctx.academia} equipe={ctx.equipe} />}
+        <Toasts />
+        {!vendoComo && <Comemoracao academia={ctx.academia} cor={cor} perfilId={ctx.perfil?.id} />}
         <EfeitosTela tipo={efeito} logo={ctx.academia.logo_url} />
         {tema.abertura && <AberturaLogo logo={ctx.academia.logo_url} nome={ctx.academia.nome} cor={cor} />}
         <AceiteTermos />
@@ -127,6 +140,7 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
             {!vendoComo && <ContasDoAparelho className="mt-2" />}
             <InstalarApp className="mt-1 block text-suave underline" />
             <BotaoTema className="mt-1 block text-suave underline" />
+            <PainelAcessibilidade className="mt-1 block text-suave underline" />
             <BotaoEfeitos className="mt-1 block text-suave underline" />
             <button onClick={sair} className="mt-1 block text-suave underline">Sair</button>
           </div>
@@ -207,6 +221,7 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
               {!vendoComo && <ContasDoAparelho className="mt-3 rounded-2xl bg-painel p-1" />}
               <InstalarApp className="btn mt-2 w-full" />
               <BotaoTema className="btn-sec mt-2 w-full" />
+              <PainelAcessibilidade className="btn-sec mt-2 w-full" />
               <BotaoEfeitos className="btn-sec mt-2 w-full" />
               <button onClick={sair} className="btn-sec mt-2 w-full">Sair</button>
             </div>

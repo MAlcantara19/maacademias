@@ -1,4 +1,5 @@
 "use client";
+import { Vazio } from "@/components/Vazio";
 import Link from "next/link";
 import { AgendaAulas } from "@/components/BotaoAgenda";
 import { useEffect, useState } from "react";
@@ -6,6 +7,7 @@ import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { DIAS, NENHUM, hora } from "@/lib/util";
 import { minhasTurmas } from "@/lib/turmas";
+import { Esqueleto } from "@/components/Esqueleto";
 
 // Minhas turmas: o aluno (ou responsável) vê as turmas, os horários e entra em cada uma
 export default function MinhasTurmas() {
@@ -40,8 +42,10 @@ export default function MinhasTurmas() {
   return (
     <div className="space-y-5">
       <h1 className="text-4xl font-extrabold">{ctx.equipe ? "Turmas" : "Minhas turmas"}</h1>
-      {lista === null && <p className="text-suave">Carregando…</p>}
-      {lista?.length === 0 && <p className="text-suave">Nenhuma turma ainda. Fale com a academia para fazer a matrícula.</p>}
+      {lista === null && <Esqueleto tipo="lista" />}
+      {lista?.length === 0 && (ctx.equipe
+        ? <Vazio icone="🗓️" titulo="Nenhuma turma ainda" texto="Crie as turmas e os horários: daí saem a chamada, a agenda dos alunos e o telão." acao={{ rotulo: "Criar turma", href: `/${ctx.academia.slug}/app/gestao` }} />
+        : <Vazio icone="🗓️" titulo="Você ainda não está em nenhuma turma" texto="Fale com a academia para fazer a matrícula. Assim que entrar, os horários aparecem aqui." />)}
       {!ctx.equipe && !ctx.vendoComo && lista && lista.length > 0 && <AgendaAulas slug={ctx.academia.slug} turmas={lista.map((x: any) => x.turma.id)} />}
       {/* Responsável com mais de um filho: separa por criança (com filtro) */}
       {!ctx.equipe && ctx.meusAlunos.length > 1 && lista && lista.length > 0 && (

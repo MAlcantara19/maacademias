@@ -1,4 +1,6 @@
 "use client";
+import { Vazio } from "@/components/Vazio";
+import { useMsg } from "@/lib/toast";
 import { comprimir } from "@/lib/imagem";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -44,7 +46,7 @@ export default function Mensalidades() {
   const [reciboZap, setReciboZap] = useState<any>(null);
   const [filtro, setFiltro] = useState("todas");
   const [quem, setQuem] = useState<string>(ctx.admin || !porProf ? "todos" : "meus");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [pagar, setPagar] = useState<any>(null);        // aluno: painel do Pix / "já paguei"
   const [pixDe, setPixDe] = useState<Record<string, Pix>>({}); // por mensalidade
   const [lote, setLote] = useState(false);
@@ -471,7 +473,7 @@ export default function Mensalidades() {
             </li>
           );
         })}
-        {!lista.length && <p className="text-suave">Nenhuma mensalidade neste mês.{cuidoDeMensalidades ? " Toque em “Gerar do mês”." : ""}</p>}
+        {!lista.length && <li><Vazio compacto icone="💳" titulo="Nenhuma mensalidade neste mês" texto={cuidoDeMensalidades ? "Toque em “Gerar do mês” para criar as mensalidades de todos os alunos de uma vez." : "As mensalidades do mês aparecem aqui."} /></li>}
       </ul>
 
       {ctx.admin && <Despesas mes={mes} recebido={totais.recebido} />}

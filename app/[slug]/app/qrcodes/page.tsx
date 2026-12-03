@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { useEffect, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -25,7 +26,7 @@ export default function QrCodes() {
   const a = ctx.academia;
   const [token, setToken] = useState(a.qr_fixo_token);
   const [origem, setOrigem] = useState("");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [imprimindo, setImprimindo] = useState<string | null>(null);
   useEffect(() => setOrigem(window.location.origin), []);
 

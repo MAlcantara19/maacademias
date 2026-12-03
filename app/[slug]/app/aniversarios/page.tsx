@@ -1,10 +1,12 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { liberado } from "@/lib/planos";
 import { MESES, hojeISO, primeiroNome, whatsapp } from "@/lib/util";
+import { Esqueleto } from "@/components/Esqueleto";
 
 // Aniversariantes do mês: parabéns pronto para o WhatsApp e um cartão (imagem) para baixar ou postar no feed
 export default function Aniversarios() {
@@ -15,7 +17,7 @@ export default function Aniversarios() {
   const [mes, setMes] = useState(Number(hoje.slice(5, 7)));
   const [lista, setLista] = useState<any[] | null>(null);
   const [cartao, setCartao] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [ocupado, setOcupado] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const feed = liberado(ctx.academia, "feed") && ctx.academia.modulos?.feed !== false;
@@ -101,7 +103,7 @@ export default function Aniversarios() {
         </section>
       )}
 
-      {lista === null ? <p className="text-suave">Carregando…</p> : !doMes.length ? <p className="text-suave">Ninguém faz aniversário em {MESES[mes - 1].toLowerCase()} (ou falta a data de nascimento no cadastro).</p> : (
+      {lista === null ? <Esqueleto tipo="lista" /> : !doMes.length ? <p className="text-suave">Ninguém faz aniversário em {MESES[mes - 1].toLowerCase()} (ou falta a data de nascimento no cadastro).</p> : (
         <ul className="space-y-2">
           {doMes.map((p) => {
             const nome = p.apelido || primeiroNome(p.nome);

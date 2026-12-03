@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { useEffect, useMemo, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -15,7 +16,7 @@ export function TrazerAlunos({ jaAqui, onFechar }: { jaAqui: string[]; onFechar:
   const [marcados, setMarcados] = useState<string[]>([]);
   const [turmas, setTurmas] = useState<any[]>([]);
   const [turma, setTurma] = useState("");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
 
   useEffect(() => {
     (async () => {

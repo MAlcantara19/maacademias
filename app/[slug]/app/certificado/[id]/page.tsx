@@ -3,6 +3,7 @@ import { use, useEffect, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { CertificadoGraduacao } from "@/components/CertificadoGraduacao";
+import { Esqueleto } from "@/components/Esqueleto";
 
 // Certificado de graduação para imprimir ou salvar em PDF (A4 deitado)
 export default function Certificado({ params }: { params: Promise<{ id: string }> }) {
@@ -25,7 +26,7 @@ export default function Certificado({ params }: { params: Promise<{ id: string }
   }, [id]); // eslint-disable-line
 
   if (g === false) return <p className="text-suave">Graduação não encontrada.</p>;
-  if (!g) return <p className="text-suave">Carregando…</p>;
+  if (!g) return <Esqueleto tipo="ficha" />;
 
   return (
     <div className="space-y-4">

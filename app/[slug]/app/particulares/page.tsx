@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { useEffect, useMemo, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -22,7 +23,7 @@ export default function Particulares() {
   const [ocupados, setOcupados] = useState<{ inicio: string; fim: string }[]>([]);
   const [nova, setNova] = useState<any>(null);
   const [pix, setPix] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const souProf = ctx.equipe;
   const meuProf = ctx.professorId;
 

@@ -1,4 +1,5 @@
 "use client";
+import { comDesfazer, useMsg } from "@/lib/toast";
 import { comprimir } from "@/lib/imagem";
 import { useEffect, useState } from "react";
 import { useCtx } from "@/lib/contexto";
@@ -13,7 +14,7 @@ export function Despesas({ mes, recebido }: { mes: string; recebido: number }) {
   const sb = supabaseNavegador();
   const [lista, setLista] = useState<any[]>([]);
   const [nova, setNova] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
 
   async function carregar() {
     const [a, m] = mes.split("-").map(Number);
@@ -37,7 +38,11 @@ export function Despesas({ mes, recebido }: { mes: string; recebido: number }) {
     });
     setMsg(error ? error.message : ""); setNova(null); carregar();
   }
-  async function apagar(d: any) { if (confirm(`Apagar “${d.descricao}”?`)) { await sb.from("despesas").delete().eq("id", d.id); carregar(); } }
+  function apagar(d: any) {
+    const antes = lista;
+    setLista((l) => l.filter((x) => x.id !== d.id));
+    comDesfazer(`“${d.descricao}” apagada.`, () => sb.from("despesas").delete().eq("id", d.id), { aoDesfazer: () => setLista(antes) });
+  }
   // repete as despesas do mês passado (aluguel, luz...) no mês atual
   async function repetirMesPassado() {
     const [a, m] = mes.split("-").map(Number);

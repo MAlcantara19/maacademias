@@ -6,6 +6,7 @@ import { supabaseNavegador } from "@/lib/supabase/client";
 import { liberado } from "@/lib/planos";
 import { dataBR } from "@/lib/util";
 import { alertaUniforme } from "@/lib/uniformes";
+import { Esqueleto } from "@/components/Esqueleto";
 
 type Linha = {
   membro_id: string; nome: string; nascimento: string | null; idade: number | null; turmas: string[] | null; faixa: string | null; grau: number | null;
@@ -185,7 +186,7 @@ export default function Tamanhos() {
         </div>
       </div>
 
-      {!linhas ? <p className="text-suave">Carregando…</p> : !lista.length ? <p className="text-suave">Nenhum aluno aqui.</p> : (
+      {!linhas ? <Esqueleto tipo="lista" /> : !lista.length ? <p className="text-suave">Nenhum aluno aqui.</p> : (
         <div className="overflow-x-auto rounded-2xl">
           <div ref={tabela} className="min-w-max bg-white p-3 text-slate-900">
             <p className="mb-2 text-sm font-bold">{ctx.academia.nome} · {titulo} · {lista.length} alunos</p>

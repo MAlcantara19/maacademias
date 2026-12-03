@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { AbasTecnicas } from "@/components/AbasTecnicas";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -18,7 +19,7 @@ export default function ExameLote() {
   const [linhas, setLinhas] = useState<any[] | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [data, setData] = useState(hojeISO());
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {

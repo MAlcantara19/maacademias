@@ -1,7 +1,9 @@
 "use client";
+import { comDesfazer, useMsg } from "@/lib/toast";
 import { useEffect, useMemo, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
+import { Esqueleto } from "@/components/Esqueleto";
 
 export const TIPOS_BANCO = ["Aquecimento", "Jogo", "Drill", "Técnica", "Físico", "Randori", "Volta à calma"];
 const PUBLICOS: Record<string, string> = { todos: "Todos", kids: "Kids", adulto: "Adulto" };
@@ -17,7 +19,7 @@ export function BancoTreinos({ onEscolher }: { onEscolher?: (item: any) => void 
   const [publico, setPublico] = useState("");
   const [busca, setBusca] = useState("");
   const [novo, setNovo] = useState<any>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
   const [aberto, setAberto] = useState<string | null>(null);
 
   async function carregar() {
@@ -41,9 +43,10 @@ export function BancoTreinos({ onEscolher }: { onEscolher?: (item: any) => void 
     setMsg(error ? error.message : "Treino guardado no banco da academia.");
     if (!error) { setNovo(null); carregar(); }
   }
-  async function apagar(x: any) {
-    if (!confirm(`Apagar “${x.titulo}” do banco da academia?`)) return;
-    await sb.from("treinos_banco").delete().eq("id", x.id); carregar();
+  function apagar(x: any) {
+    const antes = lista;
+    setLista((l) => (l || []).filter((y) => y.id !== x.id));
+    comDesfazer(`“${x.titulo}” saiu do banco.`, () => sb.from("treinos_banco").delete().eq("id", x.id), { aoDesfazer: () => setLista(antes) });
   }
 
   return (
@@ -73,7 +76,7 @@ export function BancoTreinos({ onEscolher }: { onEscolher?: (item: any) => void 
           <div className="flex gap-2"><button className="btn" onClick={salvar}>Guardar</button><button className="btn-sec" onClick={() => setNovo(null)}>Cancelar</button></div>
         </div>
       )}
-      {lista === null ? <p className="text-suave">Carregando…</p> : (
+      {lista === null ? <Esqueleto tipo="lista" /> : (
         <ul className="grid gap-2 sm:grid-cols-2">
           {filtrada.map((x) => (
             <li key={x.id} className="rounded-2xl bg-painel p-3">

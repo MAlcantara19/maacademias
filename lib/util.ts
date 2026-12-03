@@ -68,3 +68,19 @@ export async function abrirAnexo(sb: any, url?: string | null) {
 
 // id "vazio" para filtros quando a lista está vazia
 export const NENHUM = "00000000-0000-0000-0000-000000000000";
+
+
+// (24) 99999-9999 enquanto a pessoa digita (aceita colar com +55)
+export function mascaraTelefone(v?: string | null) {
+  let d = String(v || "").replace(/\D/g, "");
+  if (d.length > 11 && d.startsWith("55")) d = d.slice(2);
+  d = d.slice(0, 11);
+  if (!d) return "";
+  if (d.length <= 2) return `(${d}`;
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+// Avisos na hora, embaixo do campo
+export const emailValido = (e?: string | null) => !e || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e.trim());
+export const telefoneValido = (t?: string | null) => { const n = String(t || "").replace(/\D/g, "").length; return !t || n === 10 || n === 11 || n === 13; };

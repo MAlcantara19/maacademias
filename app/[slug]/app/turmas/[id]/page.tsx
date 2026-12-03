@@ -1,4 +1,5 @@
 "use client";
+import { useMsg } from "@/lib/toast";
 import { MuralTurma } from "@/components/MuralTurma";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
@@ -7,6 +8,7 @@ import { supabaseNavegador } from "@/lib/supabase/client";
 import { Avatar } from "@/components/Avatar";
 import { PreCheckin } from "@/components/PreCheckin";
 import { DIAS, addDias, hojeISO, hora, primeiroNome } from "@/lib/util";
+import { Esqueleto } from "@/components/Esqueleto";
 
 // Uma turma: horários, professor, próxima aula (com "vou nessa aula") e colegas
 export default function Turma({ params }: { params: Promise<{ id: string }> }) {
@@ -21,7 +23,7 @@ export default function Turma({ params }: { params: Promise<{ id: string }> }) {
   const [freq, setFreq] = useState<any[]>([]);
   const [recado, setRecado] = useState<any>(null);
   const [textoRecado, setTextoRecado] = useState("");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useMsg();
 
   useEffect(() => {
     (async () => {
@@ -59,7 +61,7 @@ export default function Turma({ params }: { params: Promise<{ id: string }> }) {
     setRecado({ ...recado, texto: textoRecado.trim() || null });
   }
 
-  if (!t) return <p className="text-suave">Carregando…</p>;
+  if (!t) return <Esqueleto tipo="ficha" />;
 
   // próxima aula desta turma
   const hoje = hojeISO();
