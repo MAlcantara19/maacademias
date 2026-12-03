@@ -991,6 +991,10 @@ begin
   if exists (select 1 from information_schema.columns where table_name = 'academias' and column_name = 'demonstracao') then
     execute $q$update academias set demonstracao = true where slug like 'piloto-%' or slug in ('academia-piloto', 'clube-de-luta-exemplo')$q$;
   end if;
+  -- novidades da atualização 37 (técnicas, programa por faixa e loja no Piloto Completo)
+  if to_regprocedure('preparar_piloto_novidades()') is not null then
+    execute 'select preparar_piloto_novidades()';
+  end if;
   return 'Pilotos recriados em ' || to_char(now() at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI');
 end $fn$;
 revoke execute on function recriar_pilotos() from public, anon;

@@ -9,7 +9,10 @@ const TIPOS: { tipo: string; rotulo: string; equipe?: boolean; aluno?: boolean }
   { tipo: "campeonato", rotulo: "🥇 Campeonato: pesagem, documentos e inscrições" },
   { tipo: "pendencia", rotulo: "📌 Pendências marcadas pelo professor" },
   { tipo: "ranking", rotulo: "🏆 Ranking: quando te passam ou você está perto", aluno: true },
+  { tipo: "convite_aula", rotulo: "⏰ 1 h antes da aula: “Vai hoje?” (com ✋ Vou)", aluno: true },
   { tipo: "lembrete_aula", rotulo: "🥋 Lembrete 30 min antes da aula que confirmei (✋)", aluno: true },
+  { tipo: "sequencia", rotulo: "🔥 Sequência de treinos em risco (sexta)", aluno: true },
+  { tipo: "reengajar", rotulo: "💛 “Sentimos sua falta” quando fico sem treinar", aluno: true },
   { tipo: "pre_aula", rotulo: "⏰ 30 min antes da aula: quantos confirmaram", equipe: true },
   { tipo: "resumo", rotulo: "📊 Resumo da semana (domingo)" },
   { tipo: "graduacao", rotulo: "🥋 Graduação" },
@@ -21,6 +24,7 @@ const TIPOS: { tipo: string; rotulo: string; equipe?: boolean; aluno?: boolean }
   { tipo: "desafio", rotulo: "⚡ Desafio do dia", aluno: true },
   { tipo: "gps", rotulo: "📍 Check-ins pelo GPS sem aceitar (fim do dia)", equipe: true },
   { tipo: "falta", rotulo: "📉 Aluno sumido", equipe: true },
+  { tipo: "resumo_mes", rotulo: "📈 Resumo do mês (dia 1, para o dono)", equipe: true },
   { tipo: "senha", rotulo: "🔑 Pedidos de nova senha", equipe: true },
 ];
 

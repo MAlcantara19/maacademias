@@ -102,10 +102,8 @@ export default async function LayoutApp({ children, params }: { children: React.
     }
   }
 
-  // Senha provisória vencida (vale 48 h): volta para a tela de entrar
-  if (!vendoComo && perfil?.trocar_senha && perfil?.senha_provisoria_ate && new Date(perfil.senha_provisoria_ate) < new Date()) {
-    redirect("/login?expirou=1");
-  }
+  // Senha provisória: trocar é opcional. O início mostra "atualização de senha pendente"
+  // (com "agora não"); a pessoa continua entrando normalmente.
 
   // Login de família: o responsável escolhe de qual filho é a vez (vale neste aparelho)
   const familiaOpcoes = !vendoComo && !equipe && meusAlunos.length > 1 ? meusAlunos : [];

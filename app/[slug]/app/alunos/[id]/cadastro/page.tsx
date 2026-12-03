@@ -1,4 +1,5 @@
 "use client";
+import { loginParaMostrar } from "@/lib/loginWhats";
 import { useMsg } from "@/lib/toast";
 import { BotaoNovaSenha } from "@/components/NovaSenha";
 import Link from "next/link";
@@ -274,9 +275,9 @@ function Responsavel({ aluno, resp, recarregar, ok }: any) {
       <div className="flex flex-wrap gap-2">
         <button className="btn w-full sm:w-auto" onClick={salvar}>Salvar responsável</button>
         {ctx.equipe && atual?.perfis?.user_id && <BotaoNovaSenha perfilId={atual.responsavel_id} nome={atual.perfis.apelido || atual.perfis.nome} telefone={atual.perfis.telefone} rotulo="🔑 Nova senha do responsável" className="btn-sec w-full sm:w-auto" />}
-        {ctx.equipe && atual?.perfis && !atual.perfis.user_id && atual.perfis.email && (
+        {ctx.equipe && atual?.perfis && !atual.perfis.user_id && (atual.perfis.email || atual.perfis.telefone) && (
           <button className="btn-sec w-full sm:w-auto" onClick={async () => {
-            const r = await criarLogin(supabaseNavegador(), atual.responsavel_id);
+            const r = await criarLogin(supabaseNavegador(), atual.responsavel_id, undefined, atual.perfis.email ? null : atual.perfis.telefone);
             if (r.erro) return setMsg(r.erro);
             setAcesso(r); recarregar();
           }}>🔑 Criar login do responsável</button>
@@ -285,7 +286,7 @@ function Responsavel({ aluno, resp, recarregar, ok }: any) {
       {acesso && (
         <div className="rounded-xl border-2 border-ok p-3 text-sm">
           <p className="font-semibold">Login criado ✓</p>
-          <p>E-mail: <b>{acesso.email}</b> · Senha provisória: <b className="numero">{acesso.senha}</b></p>
+          <p>Login: <b>{loginParaMostrar(acesso.email)}</b> · Senha provisória: <b className="numero">{acesso.senha}</b></p>
           <a className="btn-sec mt-2 text-sm" target="_blank" href={whatsapp(f.telefone, textoAcesso(ctx.academia.nome, acesso.email, acesso.senha, `${window.location.origin}/login`)) || undefined}>📲 Mandar pelo WhatsApp</a>
         </div>
       )}

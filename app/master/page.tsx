@@ -10,6 +10,7 @@ import { GuiaPlanos } from "@/components/GuiaPlanos";
 import { AcessoPronto, gerarConvite, type Acesso } from "@/components/AcessoPronto";
 import { TestesMaster } from "@/components/TestesMaster";
 import { criarLogin } from "@/lib/criarLogin";
+import { digitosWhats, loginLegivel, senhaProvisoria, whatsValido } from "@/lib/loginWhats";
 import { PainelEntrega } from "@/components/PainelEntrega";
 import { EditorPlataforma } from "@/components/EditorPlataforma";
 import { AvisarNovidade, BackupGeral, DataPilotos, ErrosAbertos, ModoManutencao, SaudeAcademias, StatusIntegracoes, UsoSupabase, VersaoBanco } from "@/components/PainelSistema";
@@ -57,29 +58,45 @@ export default function Master() {
 
   async function criar() {
     if (!nova?.nome) return setMsg("Dê um nome para a academia.");
+    const tel = String(nova.admin_tel || "").trim();
+    if (tel && !whatsValido(tel)) return setMsg("Confira o WhatsApp do dono: DDD + número (ex.: 24 99292-4519).");
+    if (nova.admin_senha && String(nova.admin_senha).trim().length < 6) return setMsg("A senha precisa ter pelo menos 6 caracteres (ou deixe vazio para gerar).");
     const id = crypto.randomUUID();
     const { error } = await sb.from("academias").insert({
       id, nome: nova.nome, slug: nova.slug || slugDe(nova.nome), cidade: nova.cidade || null, tipo: nova.tipo || "academia",
       plano: nova.tipo === "projeto_social" ? "social" : nova.plano || "base",
-      whatsapp: nova.whatsapp || null, cores: { primaria: nova.cor || "#7c3aed" }, no_diretorio: true,
+      whatsapp: nova.whatsapp || (tel ? "55" + digitosWhats(tel) : null), cores: { primaria: nova.cor || "#7c3aed" }, no_diretorio: true,
     });
     if (error) return setMsg(error.message.includes("duplicate") ? "Já existe uma academia com esse endereço." : error.message);
-    // Admin: só o nome já basta. Sai um convite por link (entra com o Google); com e-mail, também a senha provisória.
+    // Dono (admin): login = WhatsApp (DDD + número) e a senha daqui (ou gerada). E-mail é opcional.
     let novoAcesso: Acesso | null = null;
-    if (nova.admin_nome?.trim() || nova.admin_email?.trim()) {
+    if (nova.admin_nome?.trim() || nova.admin_email?.trim() || tel) {
       const email = nova.admin_email?.trim().toLowerCase() || null;
-      const { data: existente } = email ? await sb.from("perfis").select("id, user_id").ilike("email", email).limit(1) : { data: [] as any[] };
-      let perfilId = existente?.[0]?.id;
-      if (!perfilId) { perfilId = crypto.randomUUID(); await sb.from("perfis").insert({ id: perfilId, nome: nova.admin_nome?.trim() || email, email, telefone: nova.admin_tel || null }); }
+      // já tem cadastro? (pelo e-mail ou pelo WhatsApp)
+      let existente: any = null;
+      if (email) existente = (await sb.from("perfis").select("id, user_id, nome").ilike("email", email).limit(1)).data?.[0] || null;
+      if (!existente && tel) {
+        const dig = digitosWhats(tel);
+        const { data } = await sb.from("perfis").select("id, user_id, nome, telefone").ilike("telefone", `%${dig.slice(-4)}`).limit(50);
+        existente = (data || []).find((p: any) => digitosWhats(p.telefone).slice(-9) === dig.slice(-9)) || null;
+      }
+      let perfilId = existente?.id;
+      if (!perfilId) {
+        perfilId = crypto.randomUUID();
+        await sb.from("perfis").insert({ id: perfilId, nome: nova.admin_nome?.trim() || email || loginLegivel(tel), email, telefone: tel ? "55" + digitosWhats(tel) : null });
+      }
       await sb.from("membros").insert({ academia_id: id, perfil_id: perfilId, papel: "admin" });
-      if (!existente?.[0]?.user_id) {
+      const nomeDono = nova.admin_nome?.trim() || existente?.nome || email || "";
+      if (!existente?.user_id) {
         const conv = await gerarConvite(sb, perfilId, id);
-        const login: any = email ? await criarLogin(sb, perfilId) : {};
-        novoAcesso = { nome: nova.admin_nome?.trim() || email || "", telefone: nova.admin_tel, academia: nova.nome, convite: conv.codigo, email: login.email, senha: login.senha, erro: conv.erro || login.erro };
+        const login: any = email || tel ? await criarLogin(sb, perfilId, nova.admin_senha?.trim() || undefined, email ? null : tel) : {};
+        novoAcesso = { dono: true, nome: nomeDono, telefone: tel || null, academia: nova.nome, convite: conv.codigo, email: login.email, senha: login.senha, erro: conv.erro || login.erro };
+      } else {
+        novoAcesso = { dono: true, nome: nomeDono, telefone: tel || null, academia: nova.nome, erro: "Essa pessoa já tem login: entra com a senha de sempre e a academia nova aparece para ela." };
       }
     }
     if (nova.valor) await sb.from("plataforma_contratos").insert({ academia_id: id, valor_mensal: Number(nova.valor), dia_vencimento: Number(nova.dia || 10) });
-    setNova(null); setMsg(novoAcesso ? "Academia criada! Mande o acesso para o admin:" : "Academia criada!"); setAcesso(novoAcesso); carregar();
+    setNova(null); setMsg(novoAcesso ? "Academia criada! Mande o acesso para o dono:" : "Academia criada!"); setAcesso(novoAcesso); carregar();
   }
   async function registrarPagamento(a: any) {
     const comp = new Date(); comp.setDate(1);
@@ -204,10 +221,15 @@ export default function Master() {
               </select>
               <span />
               <div className="sm:col-span-2"><GuiaPlanos /></div>
-              <input className="campo" placeholder="Nome do admin (dono)" onChange={(e) => setNova({ ...nova, admin_nome: e.target.value })} />
-              <input className="campo" type="email" placeholder="E-mail do admin (opcional)" onChange={(e) => setNova({ ...nova, admin_email: e.target.value })} />
-              <input className="campo" type="tel" placeholder="WhatsApp do admin (para mandar o convite)" onChange={(e) => setNova({ ...nova, admin_tel: e.target.value })} />
-              <p className="text-xs text-suave sm:col-span-2">Sem e-mail? Só o nome basta: sai um link de convite. O admin abre, confirma que é ele e entra com o Google.</p>
+              <p className="font-semibold sm:col-span-2">👤 Dono da academia (admin)</p>
+              <input className="campo" placeholder="Nome do dono" onChange={(e) => setNova({ ...nova, admin_nome: e.target.value })} />
+              <input className="campo" type="tel" inputMode="tel" placeholder="WhatsApp do dono — vira o login (24 99292-4519)" onChange={(e) => setNova({ ...nova, admin_tel: e.target.value })} />
+              <div className="flex gap-2">
+                <input className="campo min-w-0 flex-1" placeholder="Senha (vazio = gera: Nome + 4 números)" value={nova.admin_senha || ""} onChange={(e) => setNova({ ...nova, admin_senha: e.target.value })} autoComplete="off" />
+                <button type="button" className="btn-sec shrink-0 px-3" title="Gerar senha" onClick={() => setNova({ ...nova, admin_senha: senhaProvisoria(nova.admin_nome) })}>🎲</button>
+              </div>
+              <input className="campo" type="email" placeholder="E-mail do dono (opcional)" onChange={(e) => setNova({ ...nova, admin_email: e.target.value })} />
+              <p className="text-xs text-suave sm:col-span-2">O dono entra digitando o <b>WhatsApp (DDD + número, sem +55)</b> e esta senha. Sai uma mensagem pronta para você mandar no WhatsApp dele. Trocar a senha depois é opcional, e dá para ligar o login com o Google.</p>
               <input className="campo" inputMode="decimal" placeholder="Quanto paga por mês para você (opcional)" onChange={(e) => setNova({ ...nova, valor: e.target.value })} />
               <input className="campo" type="number" placeholder="Dia do vencimento" onChange={(e) => setNova({ ...nova, dia: e.target.value })} />
               <input type="color" className="h-12 w-full rounded-xl" value={nova.cor} onChange={(e) => setNova({ ...nova, cor: e.target.value })} />

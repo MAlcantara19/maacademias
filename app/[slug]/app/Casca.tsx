@@ -132,7 +132,13 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
             ))}
           </nav>
           <div className="border-t border-linha pt-3 text-sm">
-            <p className="truncate font-semibold">{ctx.perfil?.nome}</p>
+            <Link href={`${base}/perfil`} className="flex items-center gap-2 rounded-xl p-1 hover:bg-painel2" title="Minha conta">
+              {ctx.perfil?.foto_url
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={ctx.perfil.foto_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-painel2">👤</span>}
+              <span className="min-w-0"><b className="block truncate">{ctx.perfil?.nome}</b><span className="block text-xs text-suave">Minha conta{ctx.perfil?.trocar_senha ? " · 🔐 senha pendente" : ""}</span></span>
+            </Link>
             <p className="text-suave">{ctx.papeis.map((p) => ({ admin: "Admin", professor: "Professor", aluno: "Aluno", responsavel: "Responsável" } as any)[p]).join(" · ")}</p>
             {verComoNivel && <VerComo academiaId={ctx.academia.id} nivel={verComoNivel as any} onEscolher={verComo} className="mt-2 text-suave" />}
             {ctx.master && <Link href="/master" className="mt-1 block text-suave underline">Painel master</Link>}
@@ -198,6 +204,16 @@ export function Casca({ ctx, cor, naoLidas, vendoComo, verComoNivel = "", outras
                 <span className="mx-auto h-1.5 w-12 rounded-full bg-linha" aria-hidden />
                 <button className="absolute right-4 top-3 rounded-full bg-painel2 px-3 py-1 text-sm" onClick={() => setMais(false)} aria-label="Fechar menu">✕</button>
               </div>
+              {!vendoComo && (
+                <Link href={`${base}/perfil`} onClick={() => setMais(false)} className="mb-3 flex items-center gap-3 rounded-2xl bg-painel2 p-3">
+                  {ctx.perfil?.foto_url
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={ctx.perfil.foto_url} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+                    : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-painel text-xl">👤</span>}
+                  <span className="min-w-0 flex-1"><b className="block truncate">{ctx.perfil?.apelido || ctx.perfil?.nome}</b><span className="block text-sm text-suave">Minha conta: dados, foto, senha e Google{ctx.perfil?.trocar_senha ? " · 🔐 senha pendente" : ""}</span></span>
+                  <span aria-hidden>→</span>
+                </Link>
+              )}
               {emGrupos(itens.slice(4)).map((gr) => (
                 <div key={gr.nome || "topo"} className="mb-3">
                   {gr.nome && <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-suave">{gr.nome}</p>}

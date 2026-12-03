@@ -1,4 +1,5 @@
 "use client";
+import { ehEmailWhats, loginParaMostrar } from "@/lib/loginWhats";
 import { useEffect, useState } from "react";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
@@ -29,13 +30,13 @@ export function BotaoNovaSenha({ perfilId, nome, telefone, className = "btn-sec"
         <span className="block space-y-2 rounded-xl border-2 border-ok p-3 text-sm">
           <span className="block font-semibold">Senha nova pronta ✓</span>
           {r.enviado && <span className="block font-semibold text-ok">📲 Já foi mandada sozinha no WhatsApp da pessoa.</span>}
-          <span className="block">E-mail: <b>{r.email}</b> · Senha provisória: <b className="numero text-lg">{r.senha}</b></span>
+          <span className="block">Login: <b>{loginParaMostrar(r.email)}</b> · Senha provisória: <b className="numero text-lg">{r.senha}</b></span>
           <span className="flex flex-wrap gap-2">
             {w && <a className={r.enviado ? "btn-sec text-sm" : "btn text-sm"} target="_blank" href={w}>📲 {r.enviado ? "Mandar de novo" : "Mandar no WhatsApp"}</a>}
-            {r.email && <a className="btn-sec text-sm" href={`mailto:${r.email}?subject=${encodeURIComponent(`Sua nova senha — ${ctx.academia.nome}`)}&body=${encodeURIComponent(texto)}`}>📧 Mandar por e-mail</a>}
+            {r.email && !ehEmailWhats(r.email) && <a className="btn-sec text-sm" href={`mailto:${r.email}?subject=${encodeURIComponent(`Sua nova senha — ${ctx.academia.nome}`)}&body=${encodeURIComponent(texto)}`}>📧 Mandar por e-mail</a>}
             <button className="btn-sec text-sm" onClick={() => navigator.clipboard?.writeText(texto)}>📋 Copiar</button>
           </span>
-          <span className="block text-xs text-suave">Vale por 48 horas. Ao entrar, o app pede para a pessoa criar a senha dela.</span>
+          <span className="block text-xs text-suave">Ao entrar, o app sugere trocar por uma senha só dela (não é obrigatório).</span>
         </span>
       )}
     </span>

@@ -27,6 +27,8 @@ import { VagasComFila } from "@/components/VagasComFila";
 import { AvisoNovidades } from "@/components/AvisoNovidades";
 import { ComecoRapido } from "@/components/ComecoRapido";
 import { ProximaFaixa, QuaseProntos } from "@/components/FilaGraduacao";
+import { AvisosDaConta } from "@/components/AvisosDaConta";
+import { SequenciaTreinos } from "@/components/SequenciaTreinos";
 import { Esqueleto } from "@/components/Esqueleto";
 
 function Cartao({ titulo, children, href }: { titulo: string; children: React.ReactNode; href?: string }) {
@@ -186,6 +188,7 @@ export default function Inicio() {
       {ctx.equipe && !ctx.vendoComo && <AvisoNovidades perfilId={ctx.perfil?.id} vistos={ctx.perfil?.tours_vistos} />}
       {!ctx.vendoComo && <DicaTelaInicial nome={ctx.academia.nome} />}
       {!ctx.vendoComo && <AtivarPush perfilId={ctx.perfil?.id} soConvite />}
+      {!ctx.vendoComo && <AvisosDaConta perfil={ctx.perfil} base={base} />}
 
       {ctx.equipe ? (
         <>
@@ -338,6 +341,9 @@ export default function Inicio() {
       ) : (
         <>
           <MeuCadastroPendente />
+          {ctx.academia.modulos?.sequencia !== false && ctx.meusAlunos.slice(0, 3).map((al) => (
+            <SequenciaTreinos key={`seq-${al.id}`} membroId={al.id} base={base} nome={ctx.meusAlunos.length > 1 || !al.eu ? primeiroNome(al.apelido || al.nome) : null} />
+          ))}
           {epocaRetro && ctx.meusAlunos.length > 0 && (
             <section className="relative overflow-hidden rounded-2xl p-5 text-white" style={{ background: `linear-gradient(135deg, #121a36 0%, ${ctx.academia.cores?.primaria || "#7c3aed"} 130%)` }}>
               <span className="pointer-events-none absolute -right-4 -top-6 text-8xl opacity-20" aria-hidden>🎉</span>

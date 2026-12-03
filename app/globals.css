@@ -113,6 +113,9 @@ h1, h2, h3, .titulo {
 
 /* Placar de judô: efeito de vitória */
 @keyframes cair-confete { 0% { transform: translateY(-10vh) rotate(0); opacity: 1; } 100% { transform: translateY(110vh) rotate(720deg); opacity: .9; } }
+/* chama da sequência de treinos */
+@keyframes chama { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.12) rotate(3deg); } }
+.chama { display: inline-block; animation: chama 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
 @keyframes pulsar-vitoria { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 .confete { position: absolute; top: 0; width: 12px; height: 18px; border-radius: 3px; animation: cair-confete 2.6s linear infinite; }
 .vitoria { animation: pulsar-vitoria 1.2s ease-in-out infinite; }

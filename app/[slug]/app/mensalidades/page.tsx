@@ -126,6 +126,13 @@ export default function Mensalidades() {
       const { data } = await sb.from("cobrancas_atualizadas").select("*").in("membro_id", ids.length ? ids : [NENHUM]).order("competencia", { ascending: false });
       setCobrancas(await comNomes(data || []));
       carregarPix(data || []);
+      // veio da notificação ("Abrir o Pix"): abre o pagamento direto
+      const alvo = params.get("pagar");
+      if (alvo) {
+        const abertas = (data || []).filter((c: any) => c.status === "aberta").sort((x: any, y: any) => String(x.vencimento).localeCompare(String(y.vencimento)));
+        const c = abertas.find((x: any) => x.id === alvo) || abertas[0];
+        if (c) setPagar({ c });
+      }
     }
   }
   useEffect(() => { carregar(); }, [mes]); // eslint-disable-line

@@ -149,11 +149,11 @@ export default function Gestao() {
     if ((form.modalidades || []).length) {
       await sb.from("professores_modalidades").insert(form.modalidades.map((m: string) => ({ membro_id: membroId, modalidade_id: m, whatsapp_publico: form.whatsapp || null, bio: form.bio || null, graduacao: form.graduacao || null })));
     }
-    // Acesso: convite por link (entra com o Google) e, se tiver e-mail, também senha provisória
+    // Acesso: convite por link (entra com o Google) e senha provisória (login = e-mail ou, sem e-mail, o WhatsApp)
     const { data: pf } = await sb.from("perfis").select("nome, email, telefone, user_id").eq("id", perfilId).maybeSingle();
     if (pf?.user_id) { setMsg(`${pf.nome} cadastrado(a). Essa pessoa já tem login: é só entrar.`); setForm(null); carregar(); return; }
     const conv = await gerarConvite(sb, perfilId, acad);
-    const login = pf?.email ? await criarLogin(sb, perfilId) : {};
+    const login = pf?.email || pf?.telefone ? await criarLogin(sb, perfilId, undefined, pf?.email ? null : pf?.telefone) : {};
     setAcesso({ nome: pf?.nome || form.nome, telefone: pf?.telefone || form.whatsapp, academia: ctx.academia.nome, convite: conv.codigo,
       email: (login as any).email, senha: (login as any).senha, erro: conv.erro });
     setMsg(""); setForm(null); carregar();

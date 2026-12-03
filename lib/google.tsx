@@ -9,6 +9,25 @@ export async function entrarComGoogle(sb: any, depois = ""): Promise<string> {
     : error.message;
 }
 
+// Ligar a conta Google a quem já entra com WhatsApp/e-mail e senha (as duas formas passam a valer).
+// Precisa de "Allow manual linking" ligado no Supabase (Authentication → Sign In / Providers).
+export async function ligarGoogle(sb: any, voltarPara: string): Promise<string> {
+  const volta = `${window.location.origin}/auth/callback?next=${encodeURIComponent(voltarPara)}`;
+  const { error } = await sb.auth.linkIdentity({ provider: "google", options: { redirectTo: volta, queryParams: { prompt: "select_account" } } });
+  if (!error) return "";
+  if (/manual linking/i.test(error.message)) return "Ligar o Google ainda não foi ativado no sistema. Avise o suporte do MA Academias.";
+  if (/provider is not enabled|Unsupported provider/i.test(error.message)) return "O login com Google ainda não foi ligado no sistema.";
+  return error.message;
+}
+
+// Esta conta já tem o Google ligado?
+export async function temGoogle(sb: any): Promise<boolean> {
+  try {
+    const { data } = await sb.auth.getUserIdentities();
+    return (data?.identities || []).some((i: any) => i.provider === "google");
+  } catch { return false; }
+}
+
 // O Google está ligado no Supabase? (lê a configuração pública do login; 1x por aparelho a cada 10 min)
 export async function googleLigado(): Promise<boolean> {
   try {

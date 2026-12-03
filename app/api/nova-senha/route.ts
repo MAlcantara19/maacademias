@@ -1,3 +1,4 @@
+import { linhaLogin } from "@/lib/loginWhats";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_CHAVE } from "@/lib/supabase/chaves";
@@ -6,7 +7,7 @@ import { mandarWhats, temWhatsApi } from "@/lib/mensageiro";
 export const runtime = "nodejs";
 
 // Professor, admin ou master gera uma senha provisória nova para quem esqueceu.
-// No próximo acesso a pessoa é obrigada a trocar. A provisória vale 48 horas.
+// No próximo acesso aparece o aviso "atualização de senha pendente" (trocar é opcional).
 // Se a Z-API estiver configurada (e "enviar" vier ligado), já manda no WhatsApp.
 export async function POST(req: Request) {
   const secreta = process.env.SUPABASE_SECRET_KEY;
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
   if (enviar && temWhatsApi()) {
     const nome = (perfil.apelido || perfil.nome || "").split(" ")[0];
     enviado = await mandarWhats(telefone || perfil.telefone,
-      `Oi, ${nome}! Aqui é da ${academia || "sua academia"}. Sua senha do app foi trocada 🔑\n\n🌐 ${link || ""}\n📧 E-mail: ${email}\n🔑 Senha provisória: ${senha}\n\nEla vale por 48 horas. Ao entrar, o app pede para você criar a sua senha nova.`);
+      `Oi, ${nome}! Aqui é da ${academia || "sua academia"}. Sua senha do app foi trocada 🔑\n\n🌐 ${link || ""}\n${linhaLogin(email)}\n🔑 Senha provisória: ${senha}\n\nDepois de entrar, troque por uma senha só sua em Minha conta.`);
   }
   return NextResponse.json({ ok: true, email, senha, enviado, prazo, whatsAuto: temWhatsApi() });
 }

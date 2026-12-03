@@ -23,7 +23,7 @@ function Acao() {
   const tipo = p.get("tipo") || "";
   return (
     <div className="mx-auto max-w-md space-y-4 pt-6 text-center">
-      <h1 className="text-3xl font-extrabold">{tipo === "vieram" ? "✅ Marcar quem confirmou" : tipo === "nao-vou" ? "🙋 Não vou hoje" : "Ação"}</h1>
+      <h1 className="text-3xl font-extrabold">{tipo === "vieram" ? "✅ Marcar quem confirmou" : tipo === "nao-vou" ? "🙋 Não vou hoje" : tipo === "vou" ? "✋ Vou na aula" : "Ação"}</h1>
       {!r && <p className="text-suave">{DESCRICAO_ACAO[tipo] || ""}</p>}
       {!r && <button className="btn w-full" disabled={ocupado} onClick={fazer}>{ocupado ? "Aguarde…" : "Confirmar"}</button>}
       {r && <p className={`rounded-2xl p-4 text-lg ${r.ok ? "bg-painel" : "bg-alerta/15 text-alerta"}`}>{r.texto}</p>}

@@ -8,6 +8,8 @@ import { PLANOS_ESCOLHA, PRECO_PLANO, ROTULO_PLANO, precoBR } from "@/lib/planos
 import { GuiaPlanos } from "@/components/GuiaPlanos";
 import { TestesMaster } from "@/components/TestesMaster";
 import { ChavinhasRecursos } from "@/components/ChavinhasRecursos";
+import { DonoAcesso } from "@/components/DonoAcesso";
+import { PreviaLoja, LOJA_PADRAO } from "@/components/PreviaLoja";
 
 type Aba = "resumo" | "recursos" | "cobranca" | "dados";
 const ABAS: [Aba, string][] = [["resumo", "📊 Resumo"], ["recursos", "🎛️ Recursos"], ["cobranca", "💼 Cobrança"], ["dados", "✏️ Dados"]];
@@ -122,6 +124,7 @@ export default function AcademiaMaster({ params }: { params: Promise<{ id: strin
       {msg && <p className="rounded-xl bg-painel p-3 text-sm text-alerta" role="status">{msg} <button className="ml-2 underline" onClick={() => setMsg("")}>ok</button></p>}
 
       {aba === "resumo" && <TestesMaster academias={[a]} onMudou={carregar} />}
+      {aba === "resumo" && <DonoAcesso academia={a} />}
       {aba === "resumo" && (
         <section className="space-y-3 rounded-2xl bg-painel p-4">
           <div className="grid grid-cols-3 gap-2 text-center">
@@ -156,6 +159,15 @@ export default function AcademiaMaster({ params }: { params: Promise<{ id: strin
               <button className="btn-sec px-2 py-1 text-xs" onClick={() => conteudo(!a.modulos?.tecnicas)}>{a.modulos?.tecnicas ? "Desligar" : "Liberar"}</button>
             </div>
           )}
+          <div className="space-y-2 rounded-xl bg-painel2 p-3 text-sm">
+            <p className="font-semibold">🛍️ Lojinha {a.recursos?.loja ? <span className="chip ml-1 text-xs">ligada</span> : <span className="text-suave">(ligue a chavinha “Lojinha” acima)</span>}</p>
+            <div className="flex flex-wrap gap-2">
+              <input className="campo min-w-0 flex-1 py-1.5" placeholder={LOJA_PADRAO} value={form.loja_url ?? (a.loja_url || "")} onChange={(e) => setForm({ ...form, loja_url: e.target.value })} />
+              <button className="btn-sec px-3 py-1.5 text-sm" onClick={() => atualizar({ loja_url: (form.loja_url ?? a.loja_url ?? "").trim() || null }, "Link da loja salvo.")}>Salvar link</button>
+            </div>
+            <p className="text-xs text-suave">Vazio = {LOJA_PADRAO}. Só você (master) troca este link.</p>
+            <PreviaLoja url={(form.loja_url ?? a.loja_url) || LOJA_PADRAO} altura={360} />
+          </div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span>Fotos do feed ficam guardadas por</span>
             <select className="campo w-auto px-2 py-1 text-sm" value={a.feed_retencao_dias || 30} onChange={(e) => atualizar({ feed_retencao_dias: Number(e.target.value) }, "Prazo das fotos salvo.")}>

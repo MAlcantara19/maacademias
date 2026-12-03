@@ -27,6 +27,8 @@ export const MINIMO: Record<string, number> = {
   chamada_facial: SO_CHAVINHA,
   // Novidades em teste: o master liga por academia (quem não quer, nem vê)
   fila_graduacao: SO_CHAVINHA, passaporte: SO_CHAVINHA,
+  // Lojinha (protótipo): link para a loja da equipe, itens novos e usados
+  loja: SO_CHAVINHA,
 };
 
 // Nome de cada recurso, para as chavinhas do master
@@ -58,6 +60,7 @@ export const RECURSOS: { id: string; nome: string }[] = [
   { id: "propaganda", nome: "Propagandas" },
   { id: "fila_graduacao", nome: "🧪 Fila de graduação (quanto falta para a próxima faixa)" },
   { id: "passaporte", nome: "🧪 Passaporte do atleta (histórico para levar a outro professor)" },
+  { id: "loja", nome: "🛍️ Lojinha (protótipo: novos e usados, link da loja)" },
 ];
 
 type Alvo = string | null | undefined | { plano?: string | null; recursos?: Record<string, boolean> | null };

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { ColarImagem } from "@/components/ColarImagem";
 import { SeletorFoto } from "@/components/RecortarFoto";
 import { comprimir } from "@/lib/imagem";
@@ -22,6 +23,7 @@ const MODULOS: [string, string][] = [
   ["ranking", "Ranking"], ["feed", "Feed"], ["materiais", "Material de apoio"], ["mensalidades", "Mensalidades"],
   ["carteirinha", "Carteirinha"], ["campeonatos", "Campeonatos"], ["aula_experimental", "Aula experimental"], ["feedback", "Sugestões"],
   ["galeria", "Galeria (Google Drive)"], ["cadastro_online", "Cadastro online pelo aluno"], ["pre_checkin", "Pré-check-in (vou na aula)"],
+  ["sequencia", "🔥 Sequência de treinos e conquistas no início"], ["programa", "🎯 Programa técnico por faixa"], ["loja", "🛍️ Lojinha"],
 ];
 
 const FONTES: [string, string, string][] = [
@@ -452,20 +454,40 @@ export default function Config() {
 
           <Titulo>Funções ligadas</Titulo>
           <Ajuda>Ligue só o que a academia usa. O que está desligado some do app para todo mundo.</Ajuda>
-          <div className="flex flex-wrap gap-2">
+          <ul className="grid gap-1.5 sm:grid-cols-2">
             {MODULOS.map(([k, v]) => {
               if (!liberado(a, k)) return null;
+              if (k === "programa" && a.modulos?.tecnicas !== true) return null; // usa as técnicas cadastradas
               const on = a.modulos?.[k] !== false;
               return (
-                <button key={k} className="chip py-2" style={on ? { background: "var(--cor)", borderColor: "var(--cor)", color: "#fff" } : {}}
-                  onClick={() => muda("modulos", { ...(a.modulos || {}), [k]: !on })}>{on ? "✓ " : ""}{v}</button>
+                <li key={k}>
+                  <button type="button" role="switch" aria-checked={on} onClick={() => muda("modulos", { ...(a.modulos || {}), [k]: !on })}
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl bg-painel2 px-3 py-2.5 text-left text-sm ${on ? "" : "opacity-70"}`}>
+                    <span>{v}</span>
+                    <span className="relative inline-block h-6 w-11 shrink-0 rounded-full transition" style={{ background: on ? "var(--color-ok)" : "var(--color-linha)" }}>
+                      <span className="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all" style={{ left: on ? "1.35rem" : "0.15rem" }} />
+                    </span>
+                  </button>
+                </li>
               );
             })}
             {ctx.master && (
-              <button className="chip py-2" style={a.modulos?.tecnicas ? { background: "var(--cor)", borderColor: "var(--cor)", color: "#fff" } : {}}
-                onClick={() => muda("modulos", { ...(a.modulos || {}), tecnicas: !a.modulos?.tecnicas })}>{a.modulos?.tecnicas ? "✓ " : ""}Técnicas e estudo (só master)</button>
+              <li>
+                <button type="button" role="switch" aria-checked={!!a.modulos?.tecnicas} onClick={() => muda("modulos", { ...(a.modulos || {}), tecnicas: !a.modulos?.tecnicas })}
+                  className="flex w-full items-center justify-between gap-3 rounded-xl bg-painel2 px-3 py-2.5 text-left text-sm">
+                  <span>Técnicas e estudo <span className="text-suave">(só master)</span></span>
+                  <span className="relative inline-block h-6 w-11 shrink-0 rounded-full transition" style={{ background: a.modulos?.tecnicas ? "var(--color-ok)" : "var(--color-linha)" }}>
+                    <span className="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all" style={{ left: a.modulos?.tecnicas ? "1.35rem" : "0.15rem" }} />
+                  </span>
+                </button>
+              </li>
             )}
-          </div>
+          </ul>
+          <Link href={`/${ctx.academia.slug}/app/lembretes`} className="flex items-center gap-3 rounded-2xl bg-painel2 p-3">
+            <span className="text-2xl" aria-hidden>⏰</span>
+            <span className="min-w-0 flex-1"><b className="block">Lembretes automáticos</b><span className="text-sm text-suave">“Vai hoje?” 1 h antes da aula, mensalidade com Pix, sumidos, resumo do mês… ligue e desligue cada um.</span></span>
+            <span aria-hidden>→</span>
+          </Link>
         </>)}
 
         {/* ============ CONTRATO E BACKUP ============ */}

@@ -1,4 +1,5 @@
 "use client";
+import { linhaLogin } from "@/lib/loginWhats";
 // Pede ao servidor uma senha provisória nova (a pessoa troca no próximo acesso).
 // extra.enviar: se a academia tiver o WhatsApp automático (Z-API), já manda.
 export async function gerarNovaSenha(sb: any, perfil_id: string, extra: { enviar?: boolean; telefone?: string | null; academia?: string } = {}): Promise<{ email?: string; senha?: string; erro?: string; enviado?: boolean; whatsAuto?: boolean }> {
@@ -12,4 +13,4 @@ export async function gerarNovaSenha(sb: any, perfil_id: string, extra: { enviar
 }
 
 export const textoNovaSenha = (academia: string, nome: string, email: string, senha: string, link: string) =>
-  `Oi, ${nome}! Aqui é da ${academia}. Sua senha do app foi trocada 🔑\n\n🌐 ${link}\n📧 E-mail: ${email}\n🔑 Senha provisória: ${senha}\n\nEla vale por 48 horas. Ao entrar, o app pede para você criar a sua senha nova.`;
+  `Oi, ${nome}! Aqui é da ${academia}. Sua senha do app foi trocada 🔑\n\n🌐 ${link}\n${linhaLogin(email)}\n🔑 Senha provisória: ${senha}\n\nDepois de entrar, troque por uma senha só sua em Minha conta.`;

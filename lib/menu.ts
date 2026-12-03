@@ -10,8 +10,8 @@ export const GRUPOS = ["Tatame", "Alunos", "Dinheiro", "Competição", "Academia
 
 // Pouco usados: começam escondidos (dá para mostrar no editor do menu)
 export const OCULTOS_PADRAO: Record<"equipe" | "aluno", string[]> = {
-  equipe: ["qrcodes", "lista-presenca", "telao", "totem", "cronometro", "recordes", "exame-lote", "retrospectiva"],
-  aluno: [],
+  equipe: ["qrcodes", "lista-presenca", "telao", "totem", "cronometro", "recordes", "exame-lote", "retrospectiva", "perfil"],
+  aluno: ["perfil"],
 };
 
 export function itensBase(ctx: any, base: string): ItemMenu[] {
@@ -24,6 +24,7 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "planos", href: `${base}/planos`, rotulo: "Planos de aula", icone: "📝", g: "Tatame" },
         { id: "tecnicas", href: `${base}/tecnicas`, rotulo: "Técnicas e exames", icone: "🥋", g: "Tatame" },
         { id: "estudar", href: `${base}/estudar`, rotulo: "Estudar", icone: "🧠", g: "Tatame" },
+        { id: "programa", href: `${base}/programa`, rotulo: "Programa por faixa", icone: "🎯", g: "Tatame" },
         { id: "particulares", href: `${base}/particulares`, rotulo: "Aulas particulares", icone: "🗓️", g: "Tatame" },
         { id: "exame-lote", href: `${base}/exame-lote`, rotulo: "Exame de faixa em lote", icone: "🎓", g: "Tatame" },
         { id: "lista-presenca", href: `${base}/lista-presenca`, rotulo: "Lista de presença", icone: "🧾", g: "Tatame" },
@@ -36,6 +37,7 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "pendencias", href: `${base}/pendencias`, rotulo: "Pendências", icone: "📌", g: "Alunos" },
         { id: "avisos", href: `${base}/avisos`, rotulo: "Avisos", icone: "📣", g: "Alunos" },
         { id: "notificacoes", href: `${base}/notificacoes`, rotulo: "Notificações", icone: "🔔", g: "Alunos" },
+        { id: "lembretes", href: `${base}/lembretes`, rotulo: "Lembretes automáticos", icone: "⏰", g: "Alunos" },
         { id: "aniversarios", href: `${base}/aniversarios`, rotulo: "Aniversariantes", icone: "🎂", g: "Alunos" },
         { id: "retrospectiva", href: `${base}/retrospectiva`, rotulo: "Retrospectiva do ano", icone: "🎉", g: "Alunos" },
         { id: "mensalidades", href: `${base}/mensalidades`, rotulo: "Mensalidades", icone: "💳", m: "mensalidades", g: "Dinheiro" },
@@ -48,6 +50,8 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "feed", href: `${base}/feed`, rotulo: "Feed", icone: "📸", m: "feed", g: "Academia" },
         { id: "gestao", href: `${base}/gestao`, rotulo: "Turmas e equipe", icone: "🗂️", g: "Academia" },
         { id: "cadastros", href: `${base}/cadastros`, rotulo: "Cadastro geral", icone: "🗃️", g: "Academia" },
+        { id: "loja", href: `${base}/loja`, rotulo: "Lojinha", icone: "🛍️", m: "loja", g: "Academia" },
+        { id: "perfil", href: `${base}/perfil`, rotulo: "Minha conta", icone: "👤", g: "Academia" },
         { id: "config", href: `${base}/config`, rotulo: "Personalizar academia", icone: "🎨", g: "Academia", fixo: true },
         { id: "novidades", href: "/novidades", rotulo: "Novidades do app", icone: "🆕", g: "Academia" },
       ]
@@ -61,11 +65,14 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "ranking", href: `${base}/ranking`, rotulo: "Ranking", icone: "🏆", m: "ranking" },
         { id: "calendario", href: `${base}/calendario`, rotulo: "Calendário", icone: "📅" },
         { id: "tecnicas", href: `${base}/tecnicas`, rotulo: "Matéria da faixa", icone: "📚" },
+        { id: "programa", href: `${base}/programa`, rotulo: "Meu programa", icone: "🎯" },
         { id: "estudar", href: `${base}/estudar`, rotulo: "Estudar", icone: "🧠" },
         { id: "particulares", href: `${base}/particulares`, rotulo: "Aula particular", icone: "🗓️" },
         { id: "mensalidades", href: `${base}/mensalidades`, rotulo: "Mensalidades", icone: "💳", m: "mensalidades" },
         { id: "pendencias", href: `${base}/pendencias`, rotulo: "Pendências", icone: "📌" },
         { id: "notificacoes", href: `${base}/notificacoes`, rotulo: "Notificações", icone: "🔔" },
+        { id: "loja", href: `${base}/loja`, rotulo: "Lojinha", icone: "🛍️", m: "loja" },
+        { id: "perfil", href: `${base}/perfil`, rotulo: "Minha conta", icone: "👤" },
       ];
 }
 
@@ -76,6 +83,8 @@ export function permitidos(ctx: any, base: string): ItemMenu[] {
   return itensBase(ctx, base)
     .filter((i) => !i.m || mod(i.m) || (i.m === "feed" && a.modulos?.galeria === true))
     .filter((i) => !["tecnicas", "estudar"].includes(i.id) || a.modulos?.tecnicas === true)
+    .filter((i) => i.id !== "programa" || (a.modulos?.tecnicas === true && a.modulos?.programa !== false))
+    .filter((i) => i.id !== "lembretes" || ctx.admin)
     .filter((i) => i.id !== "feed" || liberado(a, "feed") || liberado(a, "galeria"))
     .filter((i) => i.id !== "relatorio" || (ctx.admin && liberado(a, "relatorio")))
     .filter((i) => i.id !== "config" || ctx.admin)

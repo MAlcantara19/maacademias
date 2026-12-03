@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
+import { linhaLogin } from "@/lib/loginWhats";
 
-export type Acesso = { nome: string; telefone?: string | null; academia: string; email?: string; senha?: string; convite?: string; erro?: string };
+// dono: mensagem de "sua academia foi criada" (o master manda para o dono)
+export type Acesso = { nome: string; telefone?: string | null; academia: string; email?: string; senha?: string; convite?: string; erro?: string; dono?: boolean };
 
 // Gera (ou reaproveita) o convite por link de quem ainda não tem login
 export async function gerarConvite(sb: any, perfilId: string, academiaId: string): Promise<{ codigo?: string; erro?: string }> {
@@ -12,15 +14,23 @@ export async function gerarConvite(sb: any, perfilId: string, academiaId: string
 
 export function textoDoAcesso(x: Acesso, origem: string) {
   const primeiro = (x.nome || "").split(" ")[0];
-  const linhas = [`Olá, ${primeiro}! Você foi cadastrado(a) no app da ${x.academia}. 🥋`, ""];
-  if (x.convite) {
-    linhas.push("👉 Ative seu acesso por este link (dá para entrar com a sua conta do Google):", `${origem}/convite/${x.convite}`, "");
-  }
+  const linhas = x.dono
+    ? [`Olá, ${primeiro}! A *${x.academia}* foi criada no app MA Academias. 🥋🎉`, ""]
+    : [`Olá, ${primeiro}! Você foi cadastrado(a) no app da ${x.academia}. 🥋`, ""];
   if (x.email && x.senha) {
-    linhas.push(x.convite ? "Ou entre com e-mail e senha:" : "Seu acesso:", `🌐 ${origem}/login`, `📧 E-mail: ${x.email}`, `🔑 Senha provisória: ${x.senha}`,
-      "No primeiro acesso o app pede para você criar a sua senha.", "");
+    linhas.push(x.dono ? "Para entrar:" : "Seu acesso:", `🌐 ${origem}/login`, linhaLogin(x.email), `🔑 Senha: ${x.senha}`, "");
+    linhas.push("Depois de entrar, se quiser, troque a senha e ligue o login com o Google em *Minha conta* (é só um toque nas próximas vezes).", "");
   }
-  linhas.push("Qualquer dúvida, me chama!");
+  if (x.convite) {
+    linhas.push(x.email && x.senha ? "Prefere entrar com a sua conta do Google? Use este link:" : "👉 Ative seu acesso por este link (dá para entrar com a sua conta do Google):",
+      `${origem}/convite/${x.convite}`, "");
+  }
+  if (x.dono) {
+    linhas.push("📲 Dica: no celular, abra o link e toque em “Instalar app” (ou “Adicionar à tela inicial”).", "",
+      "Agora vamos personalizar juntos: logo, cores, turmas, horários e alunos. Quando entrar, me chama aqui que eu te ajudo! 💪");
+  } else {
+    linhas.push("Qualquer dúvida, me chama!");
+  }
   return linhas.join("\n");
 }
 
@@ -35,8 +45,8 @@ export function AcessoPronto({ acesso, onFechar }: { acesso: Acesso; onFechar: (
     <section className="space-y-3 rounded-2xl border-2 p-4" style={{ borderColor: "var(--color-ok)" }} role="status">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-lg font-bold">✅ {acesso.nome} cadastrado(a)</p>
-          <p className="text-sm text-suave">Mande a mensagem abaixo. {acesso.convite ? "Pelo link a pessoa confirma que é ela e entra com o Google ou cria e-mail e senha." : ""}</p>
+          <p className="text-lg font-bold">✅ {acesso.dono ? `${acesso.academia} criada` : `${acesso.nome} cadastrado(a)`}</p>
+          <p className="text-sm text-suave">Mande a mensagem abaixo{acesso.dono ? ` para ${acesso.nome.split(" ")[0] || "o dono"}` : ""}. {acesso.convite && !acesso.senha ? "Pelo link a pessoa confirma que é ela e entra com o Google ou cria e-mail e senha." : ""}</p>
         </div>
         <button className="btn-sec shrink-0 px-3 py-1 text-sm" onClick={onFechar} aria-label="Fechar">✕</button>
       </div>

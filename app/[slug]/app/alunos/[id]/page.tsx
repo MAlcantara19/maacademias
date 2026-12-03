@@ -179,7 +179,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
     const { data: { session } } = await sb.auth.getSession();
     const r = await fetch("/api/criar-login", {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
-      body: JSON.stringify({ perfil_id: a.perfil_id }),
+      body: JSON.stringify({ perfil_id: a.perfil_id, whats: x.perfil?.email ? undefined : x.perfil?.telefone || a.whatsapp || undefined }),
     });
     const j = await r.json();
     if (!r.ok) return setMsg(j.erro || "Não foi possível criar o login.");
@@ -240,7 +240,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
         <div className="flex flex-wrap justify-center gap-2">
           {z && ctx.equipe && <a href={z} target="_blank" className="btn">WhatsApp</a>}
           {podeEditar && <button className="btn-sec" onClick={() => setAberto("dados")}>Editar dados</button>}
-          {ctx.equipe && !a.tem_login && x.perfil?.email && <button className="btn-sec" onClick={criarLogin}>Criar login</button>}
+          {ctx.equipe && !a.tem_login && (x.perfil?.email || x.perfil?.telefone || a.whatsapp) && <button className="btn-sec" onClick={criarLogin}>{x.perfil?.email ? "Criar login" : "📱 Criar login pelo WhatsApp"}</button>}
           {ctx.equipe && !a.tem_login && <button className="btn-sec" onClick={convidar}>🔗 Convite de acesso</button>}
           {ctx.equipe && a.tem_login && <BotaoNovaSenha perfilId={a.perfil_id} nome={a.apelido || a.nome} telefone={x.perfil?.telefone || a.whatsapp} />}
           {ctx.equipe && <Link className="btn-sec" href={`${base}/tecnicas/exame?aluno=${id}`}>Exame de faixa</Link>}
