@@ -49,7 +49,7 @@ export default async function PaginaProfessor({ params }: { params: Promise<{ sl
     <div style={{ ["--cor" as any]: cor, ...estiloConteudo(academia) } as any} className="min-h-dvh bg-fundo pb-16 text-texto"
       data-modo={modoDoFundo(academia) || academia.tema?.modo || "escuro"} data-fonte={academia.tema?.fonte || "esportiva"}>
       <main className="mx-auto max-w-3xl space-y-8 px-5 pt-[max(1.5rem,env(safe-area-inset-top))]">
-        <Link href={`/${slug}`} className="text-sm text-suave">← {academia.nome}</Link>
+        <Link href={`/${slug}/site`} className="text-sm text-suave">← {academia.nome}</Link>
         <header className="flex flex-wrap items-center gap-5">
           {p.foto_url
             // eslint-disable-next-line @next/next/no-img-element

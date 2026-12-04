@@ -2,6 +2,9 @@
 
 // Versões do banco (arquivos supabase/ATUALIZAR-xx.sql). grande = mexe em muita coisa: baixe o backup antes.
 export const VERSOES_BANCO: { versao: number; titulo: string; grande?: boolean }[] = [
+  { versao: 38, titulo: "Locais com Google Maps e etiqueta de turma nova" },
+  { versao: 37, titulo: "Lembretes automáticos, sequência de treinos, programa por faixa, lojinha e login pelo WhatsApp" },
+  { versao: 36, titulo: "Faixas por arte, comemorações, retrospectiva, painel do dono e cadastro geral" },
   { versao: 35, titulo: "Pix automático, banco de treinos, galeria e depoimentos, convite do responsável e backup semanal" },
   { versao: 34, titulo: "Teste grátis de 14 dias: a academia se cadastra sozinha e o master aprova" },
   { versao: 33, titulo: "Menu de cada academia e convite por link (entrar com Google)" },
@@ -41,7 +44,25 @@ export const VERSOES_BANCO: { versao: number; titulo: string; grande?: boolean }
 export const VERSAO_BANCO_ATUAL = VERSOES_BANCO[0].versao;
 
 // Novidades para mostrar às academias (página /novidades)
-export const NOVIDADES: { data: string; titulo: string; itens: string[] }[] = [
+export const NOVIDADES: { data: string; titulo: string; itens: string[]; icone?: string; cor?: string }[] = [
+  { data: "2026-12-04", titulo: "Turmas mais fáceis de montar", icone: "🗓️", cor: "#0ea5e9", itens: [
+    "Horários prontos (19:00, 19:30…) e vários dias de uma vez: marque Seg e Qua e pronto",
+    "Público com sugestões: Kids, Adulto, Feminino, Competição…",
+    "Locais da academia com link do Google Maps: o aluno toca e abre o caminho",
+    "Turma que começa depois (ex.: em janeiro) já mostra a primeira aula com a data",
+    "Etiqueta 🆕 Turma nova e cartão no início de todo mundo",
+    "Cancelar a aula na tela da turma: a turma e os responsáveis recebem o aviso na hora",
+    "Excluir modalidade, turma, alguém da equipe ou aluno cadastrado por engano",
+    "“Eu dou aula aqui”: o dono entra na equipe de professores sem novo cadastro",
+    "Cronômetro básico para todos, placar de judô e placar novo de jiu-jitsu (2, 3, 4, vantagem e punição)",
+  ] },
+  { data: "2026-12-03", titulo: "Lembretes que trabalham sozinhos", icone: "⏰", cor: "#f97316", itens: [
+    "“Vai hoje?” 1 hora antes da aula, com ✋ Vou direto na notificação",
+    "Sentimos sua falta, mensalidade com o Pix a um toque e resumo do mês para o dono",
+    "Sequência de treinos 🔥 e conquistas no início do aluno",
+    "Programa por faixa: o professor marca o que o aluno domina e ele vê quanto falta",
+    "Login pelo WhatsApp, troca de senha opcional e Minha conta com foto e dados",
+  ] },
   { data: "2026-12-01", titulo: "Técnicas em cartões", itens: [
     "Técnicas com menu próprio: Técnicas, Roleta, Palavras, Estudar e Exames",
     "Abas Todas, Projeções e Solo, busca e “agrupar por” grupo do Gokyo, faixa ou família",

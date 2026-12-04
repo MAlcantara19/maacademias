@@ -562,11 +562,6 @@ function Chamada() {
             </p>
           </div>
           <div className="flex flex-wrap justify-end gap-2">
-            {(ctx.academia.modos_chamada || []).includes("facial") && liberado(ctx.academia, "chamada_facial") && !cancelada && (
-              <label className="btn-sec cursor-pointer text-sm">🤳 Pela foto
-                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => chamadaPorFoto(e.target.files?.[0])} />
-              </label>
-            )}
             {liberado(ctx.academia, "chamada_voz") && <button className="btn-sec text-sm" onClick={alternarVoz} disabled={cancelada} style={ouvindo ? { background: "var(--color-erro)", borderColor: "var(--color-erro)" } : {}}>
               {ouvindo ? "⏹ Parar" : "🎤 Por voz"}
             </button>}
@@ -578,6 +573,7 @@ function Chamada() {
               <button className="btn-sec text-sm" disabled={cancelada} onClick={() => marcarVarios(Array.from(vao).filter((id) => !presentes.has(id) && alunos.some((a) => a.membro_id === id)))}>✋ Marcar quem confirmou ({Array.from(vao).filter((id) => !presentes.has(id)).length})</button>
             )}
             <button className="btn-sec text-sm" onClick={todos} disabled={cancelada}>✅ Marcar todos</button>
+            <a href={`${base}/cronometro`} className="btn-sec text-sm">⏱️ Cronômetro</a>
             <button className="btn-sec text-sm" onClick={desmarcarTodos} disabled={cancelada || !presentes.size}>↩️ Desmarcar todos</button>
             <button className="btn-sec text-sm" onClick={cancelarAula}>{cancelada ? "Reabrir aula" : "Cancelar aula"}</button>
           </div>

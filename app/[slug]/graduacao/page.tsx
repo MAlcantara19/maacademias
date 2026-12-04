@@ -33,7 +33,7 @@ export default async function Graduacao({ params, searchParams }: { params: Prom
         <span key={i} className="confete" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 8) * 0.35}s`, animationDuration: "4s", background: ["#facc15", "#ffffff", "#22c55e", "#3b82f6", "#ef4444"][i % 5] }} />
       ))}
       <main className="relative mx-auto max-w-4xl space-y-6 px-4 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))] text-center">
-        <nav className="text-left text-sm"><Link href={`/${slug}`} className="opacity-80">← {academia.nome}</Link></nav>
+        <nav className="text-left text-sm"><Link href={`/${slug}/site`} className="opacity-80">← {academia.nome}</Link></nav>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {academia.logo_url && <img src={academia.logo_url} alt="" className="mx-auto h-20 w-20 object-contain" />}
         <h1 className="titulo text-4xl font-extrabold sm:text-6xl">🎉 Parabéns, novos graduados!</h1>

@@ -169,6 +169,21 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
     await sb.from("membros").update({ ativo: false, saiu_em: hojeISO(), motivo_saida: motivo || null }).eq("id", id);
     carregar();
   }
+  // Excluir de vez (cadastro por engano, teste, duplicado). Encerrar o vínculo guarda o histórico.
+  async function excluirDeVez() {
+    const nome = a?.perfis?.nome || a?.nome || "este aluno";
+    const r = prompt(`Excluir ${nome} DE VEZ desta academia?
+
+Apaga matrículas, presenças, faixas, mensalidades e tudo dele aqui. Não dá para desfazer.
+Se ele só saiu, use “Encerrar vínculo”.
+
+Para confirmar, escreva EXCLUIR:`);
+    if (r == null) return;
+    if (r.trim().toUpperCase() !== "EXCLUIR") return setMsg("Não excluído: era preciso escrever EXCLUIR.");
+    const { error } = await sb.from("membros").delete().eq("id", id);
+    if (error) return setMsg(error.message);
+    window.location.href = `/${ctx.academia.slug}/app/alunos`;
+  }
   async function reativar() {
     await sb.from("membros").update({ ativo: true, saiu_em: null, motivo_saida: null }).eq("id", id);
     carregar();
@@ -597,6 +612,7 @@ export default function Ficha({ params }: { params: Promise<{ id: string }> }) {
               {a.ativo
                 ? <button className="text-sm text-erro underline" onClick={encerrarVinculo}>Encerrar vínculo com a academia</button>
                 : <button className="text-sm underline" onClick={reativar}>Reativar aluno</button>}
+              {ctx.admin && <button className="ml-4 text-sm text-suave underline" onClick={excluirDeVez}>🗑️ Excluir de vez</button>}
             </div>
           )}
         </Bloco>

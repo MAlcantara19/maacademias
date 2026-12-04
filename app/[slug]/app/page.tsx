@@ -29,6 +29,7 @@ import { ComecoRapido } from "@/components/ComecoRapido";
 import { ProximaFaixa, QuaseProntos } from "@/components/FilaGraduacao";
 import { AvisosDaConta } from "@/components/AvisosDaConta";
 import { SequenciaTreinos } from "@/components/SequenciaTreinos";
+import { TurmasNovas } from "@/components/TurmasNovas";
 import { Esqueleto } from "@/components/Esqueleto";
 
 function Cartao({ titulo, children, href }: { titulo: string; children: React.ReactNode; href?: string }) {
@@ -189,6 +190,7 @@ export default function Inicio() {
       {!ctx.vendoComo && <DicaTelaInicial nome={ctx.academia.nome} />}
       {!ctx.vendoComo && <AtivarPush perfilId={ctx.perfil?.id} soConvite />}
       {!ctx.vendoComo && <AvisosDaConta perfil={ctx.perfil} base={base} />}
+      <TurmasNovas academia={ctx.academia} base={base} />
 
       {ctx.equipe ? (
         <>

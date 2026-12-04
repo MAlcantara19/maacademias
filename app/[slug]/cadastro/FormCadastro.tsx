@@ -346,7 +346,7 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
         </div>
       )}
       <button className="btn py-4 text-lg" disabled={enviando} onClick={enviar}>{enviando ? "Enviando…" : "Enviar pré-matrícula"}</button>
-      <p className="text-center text-sm text-suave">Já tem conta? <Link className="underline" href="/login">Entrar</Link> · <Link className="underline" href={`/${slug}`}>Voltar</Link></p>
+      <p className="text-center text-sm text-suave">Já tem conta? <Link className="underline" href="/login">Entrar</Link> · <Link className="underline" href={`/${slug}/site`}>Voltar</Link></p>
     </div>
   );
 }

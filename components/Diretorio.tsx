@@ -113,7 +113,7 @@ export function Diretorio({ academias: todas, mostrarPilotos = true }: { academi
                     {a.cidade || "—"}{a.km != null ? <> · <b>{a.km < 1 ? `${Math.round(a.km * 1000)} m` : `${a.km.toFixed(1)} km`}</b> de você</> : posicao ? " · sem endereço no mapa" : ""}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {(a.modalidades || []).map((m: string) => <span key={m} className="chip">{m}</span>)}
+                    {Array.from(new Set<string>(a.modalidades || [])).map((m) => <span key={m} className="chip">{m}</span>)}
                   </div>
                 </div>
               </div>

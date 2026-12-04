@@ -35,6 +35,8 @@ async function slugDoDominio(host: string): Promise<string | null> {
   }
 }
 
+const RESERVADOS = new Set(["master", "login", "auth", "api", "dev", "novidades", "planos", "demo", "conheca", "comecar", "convite", "minha-conta", "status", "termos", "privacidade", "placar", "_next"]);
+
 export async function proxy(request: NextRequest) {
   // Sem as chaves do Supabase, não trava o site: deixa abrir a página /status
   if (!SUPABASE_URL || !SUPABASE_CHAVE) return NextResponse.next({ request });
@@ -42,13 +44,22 @@ export async function proxy(request: NextRequest) {
   const host = (request.headers.get("host") || "").split(":")[0].toLowerCase();
   const { pathname } = request.nextUrl;
 
+  // /ats/site → página pública da academia (o /ats abre direto o app para quem já é de lá)
+  const site = pathname.match(/^\/([a-z0-9-]+)\/site\/?$/i);
+  if (site && !RESERVADOS.has(site[1].toLowerCase())) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/${site[1]}`; url.searchParams.set("site", "1");
+    return NextResponse.rewrite(url);
+  }
+
   // 1) Domínio próprio → reescreve /qualquer-coisa para /<slug>/qualquer-coisa
   let resposta: NextResponse;
   if (!eDominioPrincipal(host) && !pathname.startsWith("/login") && !pathname.startsWith("/auth") && !pathname.startsWith("/convite") && !pathname.startsWith("/comecar") && !pathname.startsWith("/sitemap") && !pathname.startsWith("/robots") && !pathname.startsWith("/status") && !pathname.startsWith("/minha-conta") && !pathname.startsWith("/master") && !pathname.startsWith("/conheca") && !pathname.startsWith("/demo") && !pathname.startsWith("/planos") && !pathname.startsWith("/termos") && !pathname.startsWith("/privacidade")) {
     const slug = await slugDoDominio(host);
     if (slug && !pathname.startsWith(`/${slug}`)) {
       const url = request.nextUrl.clone();
-      url.pathname = `/${slug}${pathname === "/" ? "" : pathname}`;
+      url.pathname = `/${slug}${pathname === "/" || pathname === "/site" ? "" : pathname}`;
+      if (pathname === "/site") url.searchParams.set("site", "1");
       resposta = NextResponse.rewrite(url);
     } else {
       resposta = NextResponse.next({ request });

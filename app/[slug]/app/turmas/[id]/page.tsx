@@ -9,6 +9,8 @@ import { Avatar } from "@/components/Avatar";
 import { PreCheckin } from "@/components/PreCheckin";
 import { DIAS, addDias, hojeISO, hora, primeiroNome } from "@/lib/util";
 import { Esqueleto } from "@/components/Esqueleto";
+import { linkMaps, proximasAulas, turmaNova } from "@/lib/horarios";
+import { toast } from "@/lib/toast";
 
 // Uma turma: horários, professor, próxima aula (com "vou nessa aula") e colegas
 export default function Turma({ params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +30,7 @@ export default function Turma({ params }: { params: Promise<{ id: string }> }) {
   useEffect(() => {
     (async () => {
       const [{ data }, { data: p }, { data: c }] = await Promise.all([
-        sb.from("turmas").select("id, nome, publico, whatsapp_grupo, modalidades(nome, cor), horarios(id, dia_semana, hora_inicio, hora_fim, tipo_treino)").eq("id", id).maybeSingle(),
+        sb.from("turmas").select("*, modalidades(nome, cor), horarios(*)").eq("id", id).maybeSingle(),
         sb.rpc("professor_da_turma", { p_turma: id }),
         sb.rpc("colegas_da_turma", { p_turma: id }),
       ]);
@@ -41,17 +43,41 @@ export default function Turma({ params }: { params: Promise<{ id: string }> }) {
     })();
   }, [id]); // eslint-disable-line
 
+  // aulas canceladas daqui para frente (para mostrar e para pular na "próxima aula")
+  const [canceladas, setCanceladas] = useState<any[]>([]);
+  const [cancelando, setCancelando] = useState<string | null>(null);
+  async function carregarCanceladas() {
+    const { data } = await sb.from("aulas").select("id, data, hora_inicio, observacao, status").eq("turma_id", id).eq("status", "cancelada").gte("data", hojeISO());
+    setCanceladas(data || []);
+  }
+  useEffect(() => { carregarCanceladas(); }, [id]); // eslint-disable-line
+  const ehCancelada = (x: any) => canceladas.find((c) => c.data === x.dia && String(c.hora_inicio).slice(0, 5) === String(x.hora_inicio).slice(0, 5));
+
   // recado da próxima aula
   useEffect(() => {
     if (!t) return;
-    const hj = hojeISO();
-    const ag = new Date().toLocaleTimeString("sv-SE", { timeZone: "America/Sao_Paulo" });
-    const ps: any[] = [];
-    (t.horarios || []).forEach((h: any) => { for (let k = 0; k < 7; k++) { const d = addDias(hj, k); if (new Date(d + "T12:00:00").getDay() === h.dia_semana && (d > hj || h.hora_fim > ag)) ps.push(d); } });
-    ps.sort();
+    const ps = proximasAulas(t.horarios || []);
     if (!ps[0]) return;
-    sb.from("recados_aula").select("*").eq("turma_id", id).eq("data", ps[0]).maybeSingle().then(({ data }) => { setRecado(data || { data: ps[0] }); setTextoRecado(data?.texto || ""); });
+    sb.from("recados_aula").select("*").eq("turma_id", id).eq("data", ps[0].dia).maybeSingle().then(({ data }) => { setRecado(data || { data: ps[0].dia }); setTextoRecado(data?.texto || ""); });
   }, [t?.id]); // eslint-disable-line
+
+  // cancelar a aula: o banco avisa a turma inteira (e os responsáveis) na hora
+  async function cancelarAula(x: any) {
+    const motivo = prompt(`Cancelar a aula de ${String(x.dia).split("-").reverse().slice(0, 2).join("/")} às ${hora(x.hora_inicio)}?\n\nA turma (e os responsáveis) recebem o aviso no celular na hora. Motivo (opcional):`, "");
+    if (motivo == null) return;
+    setCancelando(x.dia);
+    const { error } = await sb.from("aulas").upsert({ turma_id: id, horario_id: x.id, data: x.dia, hora_inicio: x.hora_inicio, hora_fim: x.hora_fim, tipo_treino: x.tipo_treino || null, status: "cancelada", observacao: motivo.trim() || null }, { onConflict: "turma_id,data,hora_inicio" });
+    setCancelando(null);
+    if (error) return toast(error.message, { tipo: "erro" });
+    toast("Aula cancelada. A turma foi avisada 🚫", { tipo: "ok" });
+    carregarCanceladas();
+  }
+  async function desfazerCancelamento(c: any) {
+    const { error } = await sb.from("aulas").update({ status: "normal" }).eq("id", c.id);
+    if (error) return toast(error.message, { tipo: "erro" });
+    toast("Aula de volta ✓ (avise a turma no grupo, se precisar)", { tipo: "ok" });
+    carregarCanceladas();
+  }
   async function salvarRecado() {
     if (!recado) return;
     const r = textoRecado.trim()
@@ -63,26 +89,22 @@ export default function Turma({ params }: { params: Promise<{ id: string }> }) {
 
   if (!t) return <Esqueleto tipo="ficha" />;
 
-  // próxima aula desta turma
+  // próxima aula desta turma (respeita "começa em"; aula cancelada aparece marcada)
   const hoje = hojeISO();
-  const agora = new Date().toLocaleTimeString("sv-SE", { timeZone: "America/Sao_Paulo" });
-  const proximas: any[] = [];
-  (t.horarios || []).forEach((h: any) => {
-    for (let k = 0; k < 7; k++) {
-      const dia = addDias(hoje, k);
-      if (new Date(dia + "T12:00:00").getDay() === h.dia_semana && (dia > hoje || h.hora_fim > agora)) proximas.push({ ...h, dia });
-    }
-  });
-  proximas.sort((a, b) => (a.dia + a.hora_inicio).localeCompare(b.dia + b.hora_inicio));
+  const proximas = proximasAulas(t.horarios || []);
   const proxima = proximas[0];
-  const diaProx = proxima?.dia;
+  const cancProx = proxima ? ehCancelada(proxima) : null;
+  const longe = proxima && proxima.dia > addDias(hoje, 6);
+  const mapsProx = proxima ? linkMaps(ctx.academia, proxima.local) : null;
+  const ddmm = (d: string) => String(d).split("-").reverse().slice(0, 2).join("/");
 
   return (
     <div className="space-y-5">
       <Link href={`/${ctx.academia.slug}/app/turmas`} className="text-sm text-suave">← Turmas</Link>
       <div>
         <p className="text-sm uppercase tracking-wide text-suave">{t.modalidades?.nome}</p>
-        <h1 className="text-4xl font-extrabold">{t.nome}</h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-4xl font-extrabold">{t.nome}{turmaNova(t) && <span className="chip text-sm" style={{ background: "#f59e0b", borderColor: "#f59e0b", color: "#111" }}>🆕 Nova</span>}</h1>
+        {t.publico && <p className="text-suave">{t.publico}</p>}
         {prof && (
           <p className="mt-2 flex items-center gap-2 text-sm"><Avatar foto={prof.foto_url} nome={prof.nome} tamanho={28} mostrarFaixa={false} /> Professor(a): <b>{prof.nome}</b></p>
         )}
@@ -96,11 +118,20 @@ export default function Turma({ params }: { params: Promise<{ id: string }> }) {
 
       {proxima && (
         <section className="rounded-2xl p-5 text-white" style={{ background: t.modalidades?.cor || "var(--cor)" }}>
-          <p className="text-sm opacity-90">Próxima aula</p>
-          <p className="numero text-3xl font-bold">{proxima.dia === hoje ? "Hoje" : DIAS[proxima.dia_semana]} · {hora(proxima.hora_inicio)}</p>
+          <p className="text-sm opacity-90">{longe ? "Primeira aula" : "Próxima aula"}</p>
+          <p className={`numero text-3xl font-bold ${cancProx ? "line-through opacity-70" : ""}`}>{proxima.dia === hoje ? "Hoje" : DIAS[proxima.dia_semana]}{longe || proxima.dia !== hoje ? ` ${ddmm(proxima.dia)}` : ""} · {hora(proxima.hora_inicio)}–{hora(proxima.hora_fim)}</p>
+          {cancProx && <p className="mt-1 rounded-lg bg-black/30 p-2 font-semibold">🚫 Aula cancelada{cancProx.observacao ? `: ${cancProx.observacao}` : ""}</p>}
           {proxima.tipo_treino && <p>Treino {proxima.tipo_treino}</p>}
+          {(proxima.local || mapsProx) && (
+            mapsProx ? <a href={mapsProx} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 font-semibold underline">📍 {proxima.local || ctx.academia.nome} · abrir no Maps ↗</a>
+              : <p>📍 {proxima.local}</p>
+          )}
           {recado?.texto && <p className="mt-2 rounded-lg bg-black/20 p-2 text-sm">📌 {recado.texto}</p>}
-          {meuNaTurma && ctx.academia.modulos?.pre_checkin !== false && (
+          {ctx.equipe && !cancProx && (
+            <button className="mt-3 rounded-xl bg-black/25 px-3 py-2 text-sm font-semibold hover:bg-black/35" disabled={cancelando === proxima.dia} onClick={() => cancelarAula(proxima)}>🚫 Cancelar esta aula e avisar a turma</button>
+          )}
+          {ctx.equipe && cancProx && <button className="mt-3 rounded-xl bg-black/25 px-3 py-2 text-sm font-semibold" onClick={() => desfazerCancelamento(cancProx)}>↩️ Desfazer cancelamento</button>}
+          {!cancProx && meuNaTurma && ctx.academia.modulos?.pre_checkin !== false && (
             meusNaTurma.map((id) => {
               const al = ctx.meusAlunos.find((m) => m.id === id);
               return <PreCheckin key={id} academiaId={ctx.academia.id} horarioId={proxima.id} data={proxima.dia} membroId={id} claro
@@ -144,10 +175,33 @@ export default function Turma({ params }: { params: Promise<{ id: string }> }) {
         <h2 className="mb-2 text-2xl font-bold">Horários</h2>
         <ul className="space-y-1">
           {[...(t.horarios || [])].sort((a: any, b: any) => a.dia_semana - b.dia_semana || a.hora_inicio.localeCompare(b.hora_inicio)).map((h: any) => (
-            <li key={h.id} className="flex justify-between"><span>{DIAS[h.dia_semana]}</span><span className="numero">{hora(h.hora_inicio)}–{hora(h.hora_fim)}{h.tipo_treino ? ` · ${h.tipo_treino}` : ""}</span></li>
+            <li key={h.id} className="flex flex-wrap justify-between gap-x-3">
+              <span>{DIAS[h.dia_semana]}{h.vale_de && String(h.vale_de) > hoje ? <span className="text-sm text-suave"> · começa {ddmm(String(h.vale_de))}</span> : null}</span>
+              <span className="numero">{hora(h.hora_inicio)}–{hora(h.hora_fim)}{h.tipo_treino ? ` · ${h.tipo_treino}` : ""}
+                {h.local && <> · {linkMaps(ctx.academia, h.local) ? <a className="underline" href={linkMaps(ctx.academia, h.local)!} target="_blank" rel="noopener noreferrer">📍 {h.local}</a> : `📍 ${h.local}`}</>}</span>
+            </li>
           ))}
         </ul>
       </section>
+
+      {ctx.equipe && proximas.length > 1 && (
+        <section className="rounded-2xl bg-painel p-4">
+          <h2 className="mb-2 text-xl font-bold">📆 Próximas aulas</h2>
+          <ul className="space-y-1.5">
+            {proximas.slice(0, 8).map((x) => {
+              const c = ehCancelada(x);
+              return (
+                <li key={x.id + x.dia} className="flex flex-wrap items-center gap-2 rounded-xl bg-painel2 px-3 py-2 text-sm">
+                  <span className={`numero flex-1 ${c ? "line-through opacity-60" : ""}`}><b>{DIAS[x.dia_semana].slice(0, 3)} {ddmm(x.dia)}</b> · {hora(x.hora_inicio)}–{hora(x.hora_fim)}</span>
+                  {c ? <><span className="text-alerta">🚫 cancelada</span><button className="underline" onClick={() => desfazerCancelamento(c)}>desfazer</button></>
+                    : <button className="text-suave underline" onClick={() => cancelarAula(x)}>cancelar</button>}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-2 text-xs text-suave">Cancelou? A turma e os responsáveis recebem o aviso no celular na hora.</p>
+        </section>
+      )}
 
       <section className="rounded-2xl bg-painel p-4">
         <h2 className="mb-3 text-2xl font-bold">Turma ({colegas.length})</h2>

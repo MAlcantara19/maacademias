@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BarraPiloto } from "@/components/TrocaConta";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { buscarAcademia, corDa, modulo } from "@/lib/academia";
@@ -39,7 +39,24 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 // Se algo der errado ao montar a página, mostra uma versão simples (nome, WhatsApp)
 // em vez da tela de erro, e anota o motivo real em "Atividade e erros" do master.
-export default async function PaginaAcademia(props: { params: Promise<{ slug: string }> }) {
+export default async function PaginaAcademia(props: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // /ats abre direto o app para quem já é da academia (ou o master); a página pública fica em /ats/site
+  const [{ slug: s0 }, sp] = await Promise.all([props.params, props.searchParams]);
+  if (!sp?.site) {
+    let destino: string | null = null;
+    try {
+      const sb = await supabaseServidor();
+      const { data: u } = await sb.auth.getUser();
+      if (u?.user) {
+        // eu ou meus dependentes (o responsável também cai direto no app)
+        const [{ data: eMaster }, { data: meus }] = await Promise.all([sb.rpc("sou_master"), sb.rpc("meus_membros")]);
+        const ids = (Array.isArray(meus) ? meus : []).map((x: any) => (typeof x === "string" ? x : x?.meus_membros)).filter(Boolean);
+        const vinc = !eMaster && ids.length ? (await sb.from("membros").select("id, academias!inner(slug)").in("id", ids).eq("academias.slug", s0).eq("ativo", true).limit(1)).data : null;
+        if (eMaster || (vinc || []).length) destino = `/${s0}/app`;
+      }
+    } catch { /* sem sessão: mostra a página pública */ }
+    if (destino) redirect(destino);
+  }
   try {
     return await Conteudo(props);
   } catch (e: any) {

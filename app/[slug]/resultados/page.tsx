@@ -26,7 +26,7 @@ export default async function Resultados({ params }: { params: Promise<{ slug: s
   return (
     <div className="min-h-dvh bg-fundo text-texto" data-modo={academia.tema?.modo || "escuro"} data-fonte={academia.tema?.fonte || "esportiva"} style={{ ["--cor" as any]: cor }}>
       <main className="mx-auto max-w-3xl space-y-6 px-4 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-5">
-        <nav className="flex items-center justify-between py-2 text-sm"><Link href={`/${slug}`} className="text-suave">← {academia.nome}</Link></nav>
+        <nav className="flex items-center justify-between py-2 text-sm"><Link href={`/${slug}/site`} className="text-suave">← {academia.nome}</Link></nav>
         <header className="flex items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {academia.logo_url && <img src={academia.logo_url} alt="" className="h-16 w-16 rounded-xl object-contain" />}

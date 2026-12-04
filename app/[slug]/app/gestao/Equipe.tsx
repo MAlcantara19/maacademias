@@ -95,6 +95,32 @@ export function Equipe({ linhas, mods, acad, recarregar }: { linhas: any[]; mods
     recarregar();
   }
 
+  // Excluir de vez da equipe (cadastro feito por engano, duplicado…). Desativar guarda o histórico.
+  async function excluir(p: any) {
+    const linhasP = Object.values(p.papeis) as any[];
+    const ehAdmin = !!p.papeis.admin?.ativo;
+    if (ehAdmin && adminsAtivos <= 1) return setMsg("Não dá para excluir o único admin da academia.");
+    if (p.perfil_id === ctx.perfil?.id && !confirm("Essa pessoa é VOCÊ. Excluir tira o seu acesso de equipe desta academia. Continuar?")) return;
+    if (!confirm(`Excluir ${p.perfil?.nome} da equipe de vez?
+
+As turmas dela ficam sem professor e o vínculo com a academia some. Se a pessoa só saiu, prefira “Desativar” (guarda o histórico).`)) return;
+    const { error } = await sb.from("membros").delete().in("id", linhasP.map((l) => l.id));
+    if (error) return setMsg(error.message);
+    setMsg(`${p.perfil?.nome} excluído(a) da equipe.`); recarregar();
+  }
+  // mesmo e-mail do meu login, mas outro cadastro: é uma cópia de mim → troca pela minha conta
+  async function souEu(p: any) {
+    const prof = p.papeis.professor;
+    const mods2: string[] = (prof?.professores_modalidades || []).map((x: any) => x.modalidade_id);
+    const papeis = Object.keys(p.papeis).filter((k) => p.papeis[k].ativo);
+    for (const papel of papeis) {
+      const { data } = await sb.from("membros").upsert({ academia_id: acad, perfil_id: ctx.perfil.id, papel, ativo: true }, { onConflict: "academia_id,perfil_id,papel" }).select("id").single();
+      if (papel === "professor" && data?.id && mods2.length) await sb.from("professores_modalidades").upsert(mods2.map((m) => ({ membro_id: data.id, modalidade_id: m })), { onConflict: "membro_id,modalidade_id", ignoreDuplicates: true });
+    }
+    const { error } = await sb.from("membros").delete().in("id", (Object.values(p.papeis) as any[]).map((l) => l.id));
+    setMsg(error ? error.message : "Pronto: a cópia virou a sua conta ✓"); recarregar();
+  }
+
   const muda = (k: string, v: any) => setEdit((x: any) => ({ ...x, [k]: v }));
 
   return (
@@ -129,6 +155,13 @@ export function Equipe({ linhas, mods, acad, recarregar }: { linhas: any[]; mods
                   {ativo && p.perfil && !p.perfil.user_id && <button className="btn text-sm" onClick={() => convidar(p)}>🔗 Convite de acesso</button>}
                   <button className="btn-sec text-sm" onClick={() => (editando ? setEdit(null) : abrir(p))}>{editando ? "Fechar" : "✏️ Editar"}</button>
                   <button className="btn-sec text-sm" onClick={() => desativar(p)}>{ativo ? "Desativar" : "Reativar"}</button>
+                  <button className="btn-sec text-sm text-erro" onClick={() => excluir(p)} aria-label={`Excluir ${p.perfil?.nome} da equipe`}>🗑️</button>
+                </div>
+              )}
+              {ctx.admin && p.perfil_id !== ctx.perfil?.id && p.perfil?.email && ctx.perfil?.email && String(p.perfil.email).toLowerCase() === String(ctx.perfil.email).toLowerCase() && (
+                <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-painel2 p-2 text-sm">
+                  <span>🤔 Esse cadastro tem o mesmo e-mail do seu login. É você?</span>
+                  <button className="btn text-sm" onClick={() => souEu(p)}>Sim, usar a minha conta</button>
                 </div>
               )}
             </div>

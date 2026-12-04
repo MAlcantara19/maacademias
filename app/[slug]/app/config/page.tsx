@@ -147,7 +147,7 @@ export default function Config() {
     <div className="space-y-5 pb-24">
       <div className="nao-imprimir flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-4xl font-extrabold">Personalizar academia</h1>
-        <a href={`/${a.slug}`} target="_blank" className="btn-sec">👁️ Ver página pública</a>
+        <a href={`/${a.slug}/site`} target="_blank" className="btn-sec">👁️ Ver página pública</a>
       </div>
 
       <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" role="tablist">

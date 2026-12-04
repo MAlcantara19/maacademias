@@ -31,7 +31,6 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "qrcodes", href: `${base}/qrcodes`, rotulo: "QR Codes", icone: "📱", g: "Tatame" },
         { id: "cronometro", href: `${base}/cronometro`, rotulo: "Cronômetro", icone: "⏱️", g: "Tatame" },
         { id: "telao", href: `${base}/telao`, rotulo: "Telão (modo TV)", icone: "📺", g: "Tatame" },
-        { id: "totem", href: `${base}/totem`, rotulo: "Modo totem", icone: "📟", m: "totem", g: "Tatame" },
         { id: "alunos", href: `${base}/alunos`, rotulo: "Alunos", icone: "👥", g: "Alunos" },
         { id: "experimentais", href: `${base}/experimentais`, rotulo: "Aulas experimentais", icone: "🙋", m: "aula_experimental", g: "Alunos" },
         { id: "pendencias", href: `${base}/pendencias`, rotulo: "Pendências", icone: "📌", g: "Alunos" },
@@ -53,6 +52,7 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "loja", href: `${base}/loja`, rotulo: "Lojinha", icone: "🛍️", m: "loja", g: "Academia" },
         { id: "perfil", href: `${base}/perfil`, rotulo: "Minha conta", icone: "👤", g: "Academia" },
         { id: "config", href: `${base}/config`, rotulo: "Personalizar academia", icone: "🎨", g: "Academia", fixo: true },
+        { id: "master", href: `${base}/master`, rotulo: "Master da academia", icone: "👑", g: "Academia" },
         { id: "novidades", href: "/novidades", rotulo: "Novidades do app", icone: "🆕", g: "Academia" },
       ]
     : [
@@ -85,6 +85,7 @@ export function permitidos(ctx: any, base: string): ItemMenu[] {
     .filter((i) => !["tecnicas", "estudar"].includes(i.id) || a.modulos?.tecnicas === true)
     .filter((i) => i.id !== "programa" || (a.modulos?.tecnicas === true && a.modulos?.programa !== false))
     .filter((i) => i.id !== "lembretes" || ctx.admin)
+    .filter((i) => i.id !== "master" || ctx.master)
     .filter((i) => i.id !== "feed" || liberado(a, "feed") || liberado(a, "galeria"))
     .filter((i) => i.id !== "relatorio" || (ctx.admin && liberado(a, "relatorio")))
     .filter((i) => i.id !== "config" || ctx.admin)

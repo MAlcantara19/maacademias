@@ -6,6 +6,17 @@ import { useCtx } from "@/lib/contexto";
 import { Tatame } from "@/components/Tatame";
 import { falar } from "@/lib/fala";
 import { PlacarJudo, type PlacarApi } from "@/components/PlacarJudo";
+import { PlacarJiu } from "@/components/PlacarJiu";
+import { falarPt } from "@/lib/falaPt";
+import { supabaseNavegador } from "@/lib/supabase/client";
+
+// Palavras do cronômetro por arte (a fala e o letreiro)
+const PALAVRAS = {
+  judo: { luta: "HAJIME", descanso: "Matte", fim: "Sore-made!", falaLuta: "Hajime", falaDescanso: "Matte", falaFim: "Soremade", jp: true },
+  jiu: { luta: "COMBATE", descanso: "Descanso", fim: "Acabou!", falaLuta: "Combate!", falaDescanso: "Descanso", falaFim: "Acabou o tempo", jp: false },
+  neutro: { luta: "VALENDO", descanso: "Descanso", fim: "Fim!", falaLuta: "Valendo!", falaDescanso: "Descanso", falaFim: "Fim do treino", jp: false },
+} as const;
+type Arte = keyof typeof PALAVRAS;
 
 type Fase = "parado" | "preparar" | "luta" | "descanso" | "fim";
 
@@ -23,20 +34,39 @@ function Cronometro() {
   const [resta, setResta] = useState(0);
   const [pausado, setPausado] = useState(false);
   const [tela, setTela] = useState(false);
-  const [modo, setModo] = useState<"rounds" | "luta">(params.get("modo") === "luta" ? "luta" : "rounds");
+  const [modo, setModo] = useState<"rounds" | "luta" | "jiu">(params.get("modo") === "luta" ? "luta" : params.get("modo") === "jiu" ? "jiu" : "rounds");
+  // quem vê cada placar: judô → admins e professores de judô; jiu-jitsu → admins e professores de jiu-jitsu
+  const [artes, setArtes] = useState<{ judo: boolean; jiu: boolean }>({ judo: ctx.admin, jiu: ctx.admin });
+  const [arte, setArte] = useState<Arte>("neutro");
+  useEffect(() => {
+    try { const a = localStorage.getItem("ma_crono_arte"); if (a && a in PALAVRAS) setArte(a as Arte); } catch { /* */ }
+    (async () => {
+      const sb = supabaseNavegador();
+      let nomes: string[] = [];
+      if (ctx.admin) nomes = ((await sb.from("modalidades").select("nome").eq("academia_id", ctx.academia.id).eq("ativa", true)).data || []).map((m: any) => m.nome);
+      else if (ctx.professorId) nomes = ((await sb.from("professores_modalidades").select("modalidades(nome)").eq("membro_id", ctx.professorId)).data || []).map((x: any) => x.modalidades?.nome || "");
+      const temJudo = nomes.some((n) => /jud[oô]/i.test(n)), temJiu = nomes.some((n) => /jiu|bjj|grappling/i.test(n));
+      setArtes({ judo: temJudo || (ctx.admin && !nomes.length), jiu: temJiu || (ctx.admin && !nomes.length) });
+      if (!localStorage.getItem("ma_crono_arte")) setArte(temJudo && !temJiu ? "judo" : temJiu && !temJudo ? "jiu" : "neutro");
+    })();
+  }, []); // eslint-disable-line
+  const escolherArte = (a: Arte) => { setArte(a); try { localStorage.setItem("ma_crono_arte", a); } catch { /* */ } };
+  const P = PALAVRAS[arte];
+  const dizer = (k: "falaLuta" | "falaDescanso" | "falaFim") => { if (!cfg.voz) return; if (P.jp) falar(P[k]); else falarPt(P[k]); };
   const [estilo, setEstilo] = useState("placar");
   useEffect(() => { try { setEstilo(localStorage.getItem("ma_crono_estilo") || "placar"); } catch { /* */ } }, []);
   const escolherEstilo = (e: string) => { setEstilo(e); try { localStorage.setItem("ma_crono_estilo", e); } catch { /* */ } };
   const audio = useRef<AudioContext | null>(null);
   const placar = useRef<PlacarApi | null>(null);
-  const [troca, setTroca] = useState<null | "rounds" | "luta">(null);
+  const [troca, setTroca] = useState<null | "rounds" | "luta" | "jiu">(null);
   const [placarCorrendo, setPlacarCorrendo] = useState(false);
   useEffect(() => { const t = setInterval(() => setPlacarCorrendo(!!placar.current?.correndo()), 1000); return () => clearInterval(t); }, []);
   const roundsCorrendo = fase !== "parado" && fase !== "fim" && !pausado;
 
   // trocar de aba: se o relógio da aba atual estiver correndo, pergunta o que fazer
-  function irAba(m: "rounds" | "luta") {
+  function irAba(m: "rounds" | "luta" | "jiu") {
     if (m === modo) return;
+    if (m === "jiu" || modo === "jiu") { if (roundsCorrendo) setPausado(true); placar.current?.pausar(); setModo(m); return; }
     const correndo = modo === "rounds" ? roundsCorrendo : !!placar.current?.correndo();
     if (correndo) setTroca(m); else setModo(m);
   }
@@ -108,9 +138,9 @@ function Cronometro() {
   function irPara(f: Fase, r = round) {
     setFase(f); setRound(r);
     if (f === "preparar") setResta(cfg.preparar);
-    if (f === "luta") { setResta(cfg.luta); tocar("inicio"); if (cfg.voz) falar("Hajime"); }
-    if (f === "descanso") { setResta(cfg.descanso); tocar("pausa"); if (cfg.voz) falar("Matte"); }
-    if (f === "fim") { tocar("fim"); if (cfg.voz) falar("Soremade"); }
+    if (f === "luta") { setResta(cfg.luta); tocar("inicio"); dizer("falaLuta"); }
+    if (f === "descanso") { setResta(cfg.descanso); tocar("pausa"); dizer("falaDescanso"); }
+    if (f === "fim") { tocar("fim"); dizer("falaFim"); }
   }
 
   useEffect(() => {
@@ -134,7 +164,7 @@ function Cronometro() {
 
   const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
   const cor = fase === "luta" ? "var(--color-ok)" : fase === "descanso" ? "var(--color-erro)" : fase === "preparar" ? "var(--color-alerta)" : "var(--cor)";
-  const rotulo = { parado: "", preparar: "Preparar", luta: "HAJIME", descanso: "Descanso", fim: "Sore-made!" }[fase];
+  const rotulo = { parado: "", preparar: "Preparar", luta: P.luta, descanso: P.descanso, fim: P.fim }[fase];
 
   const Campo = ({ k, r, passo = 1, seg = false }: any) => (
     <div className="rounded-2xl bg-painel p-3 text-center">
@@ -151,13 +181,14 @@ function Cronometro() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-4xl font-extrabold">Cronômetro</h1>
-        {ctx.equipe && <span className="text-sm text-suave">🎲 Chaveamento: aba “Luta com placar”</span>}
+        {artes.judo && modo === "luta" && <span className="text-sm text-suave">🎲 Chaveamento dentro do placar de judô</span>}
       </div>
       <div className="flex gap-1 rounded-2xl bg-painel p-1">
         <button onClick={() => irAba("rounds")} className={`flex-1 rounded-xl py-2 font-semibold ${modo === "rounds" ? "bg-painel2" : "text-suave"}`}>
-          ⏱️ Rounds (treino){modo !== "rounds" && roundsCorrendo && <span className="ml-1 text-ok" title="correndo">●</span>}</button>
-        <button onClick={() => irAba("luta")} className={`flex-1 rounded-xl py-2 font-semibold ${modo === "luta" ? "bg-painel2" : "text-suave"}`}>
-          🥋 Luta com placar{modo !== "luta" && placarCorrendo && <span className="ml-1 text-ok" title="correndo">●</span>}</button>
+          ⏱️ Rounds{modo !== "rounds" && roundsCorrendo && <span className="ml-1 text-ok" title="correndo">●</span>}</button>
+        {artes.judo && <button onClick={() => irAba("luta")} className={`flex-1 rounded-xl py-2 font-semibold ${modo === "luta" ? "bg-painel2" : "text-suave"}`}>
+          🥋 Placar de judô{modo !== "luta" && placarCorrendo && <span className="ml-1 text-ok" title="correndo">●</span>}</button>}
+        {artes.jiu && <button onClick={() => irAba("jiu")} className={`flex-1 rounded-xl py-2 font-semibold ${modo === "jiu" ? "bg-painel2" : "text-suave"}`}>🟩 Placar de jiu-jitsu</button>}
       </div>
       {troca && (
         <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" onClick={() => setTroca(null)}>
@@ -171,8 +202,9 @@ function Cronometro() {
           </div>
         </div>
       )}
-      <div className={modo === "luta" ? "" : "hidden"}><PlacarJudo voz={cfg.voz} api={placar} inicial={{ azul: params.get("azul"), branco: params.get("branco") }} /></div>
-      {modo === "rounds" && (<>
+      {artes.jiu && <div className={modo === "jiu" ? "" : "hidden"}><PlacarJiu voz={cfg.voz} /></div>}
+      <div className={modo === "luta" && artes.judo ? "" : "hidden"}><PlacarJudo voz={cfg.voz} api={placar} inicial={{ azul: params.get("azul"), branco: params.get("branco") }} /></div>
+      {(modo === "rounds" || (modo === "luta" && !artes.judo) || (modo === "jiu" && !artes.jiu)) && (<>
       {fase === "parado" && (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -182,7 +214,9 @@ function Cronometro() {
             <Campo k="preparar" r="Preparar" passo={5} seg />
           </div>
           <div className="flex flex-wrap gap-2">
-            {[["Kids", 3, 90, 60], ["Randori", 5, 240, 60], ["Competição", 4, 240, 90], ["Uchikomi", 6, 60, 30]].map(([n, r, l, d]) => (
+            {(arte === "judo" ? [["Kids", 3, 90, 60], ["Randori", 5, 240, 60], ["Competição", 4, 240, 90], ["Uchikomi", 6, 60, 30]]
+              : arte === "jiu" ? [["Kids", 4, 180, 60], ["Rola leve", 5, 300, 60], ["Rola de competição", 4, 360, 60], ["Drill", 6, 120, 30], ["Situação", 8, 60, 20]]
+              : [["Tabata", 8, 20, 10], ["Rounds 3 min", 5, 180, 60], ["Rounds 5 min", 5, 300, 60], ["Circuito", 6, 45, 15]]).map(([n, r, l, d]) => (
               <button key={n as string} className="chip py-2" onClick={() => setCfg({ ...cfg, rounds: r as number, luta: l as number, descanso: d as number })}>{n}</button>
             ))}
           </div>
@@ -195,7 +229,13 @@ function Cronometro() {
               ))}
             </div>
             <label className="flex items-center gap-3 text-sm">🔈 <input type="range" min={0.1} max={1} step={0.1} value={som.volume} className="flex-1" onChange={(e) => mudarSom({ volume: Number(e.target.value) })} /> 🔊</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={cfg.voz} onChange={(e) => setCfg({ ...cfg, voz: e.target.checked })} /> Falar “Hajime”, “Matte” e “Sore-made” junto</label>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span>Palavras:</span>
+              {([["neutro", "Neutro (Valendo / Descanso)"], ["judo", "Judô (Hajime / Matte)"], ["jiu", "Jiu-jitsu (Combate / Descanso)"]] as [Arte, string][]).map(([k, r]) => (
+                <button key={k} className="chip py-1.5 text-xs" onClick={() => escolherArte(k)} style={arte === k ? { background: "var(--cor)", borderColor: "var(--cor)", color: "#fff" } : {}}>{r}</button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={cfg.voz} onChange={(e) => setCfg({ ...cfg, voz: e.target.checked })} /> Falar “{P.falaLuta}” e “{P.falaDescanso}” junto</label>
           </div>
           <button className="btn w-full py-5 text-2xl" onClick={comecar}>▶ Começar</button>
         </>
