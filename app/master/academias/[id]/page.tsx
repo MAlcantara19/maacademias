@@ -110,7 +110,7 @@ export default function AcademiaMaster({ params }: { params: Promise<{ id: strin
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href={`/${a.slug}/app`} className="btn text-sm">Abrir app</Link>
-            <Link href={`/${a.slug}/site`} className="btn-sec text-sm">Página</Link>
+            <Link href={`/${a.slug}/pagina`} className="btn-sec text-sm">Página</Link>
           </div>
         </div>
       </div>

@@ -13,13 +13,14 @@ import { FichaSaude } from "@/components/FichaSaude";
 import { AssinaturaPad } from "@/components/AssinaturaPad";
 import { TERMOS, cpfValido, hashTexto, idade, mascaraCpf, textoDoTermo } from "@/lib/termosCadastro";
 import { Esqueleto } from "@/components/Esqueleto";
+import { CamposEndereco } from "@/components/CamposEndereco";
+import { enderecoEmTexto } from "@/lib/cep";
 
 const PARENTESCOS = ["Mãe", "Pai", "Avó", "Avô", "Tia", "Tio", "Irmã", "Irmão", "Tutor(a) legal", "Guardião(ã)", "Outro"];
 const TIPOS_DOC: Record<string, string> = {
   doc_responsavel: "Documento do responsável (RG/CNH)", doc_aluno: "Certidão de nascimento ou documento do aluno",
   guarda: "Termo de guarda ou tutela", atestado: "Atestado médico", outro: "Outro documento", ficha_pdf: "📄 Ficha completa (PDF)",
 };
-const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
 
 // Seção que abre e fecha, com o selo de "ok" ou "pendente"
 function Etapa({ n, titulo, ok, aberta, children }: { n: number; titulo: string; ok?: boolean; aberta?: boolean; children: React.ReactNode }) {
@@ -134,23 +135,12 @@ function DadosPessoais({ p, setP, grad, recarregar }: any) {
   const [msg, setMsg] = useMsg();
   const e = p.endereco_detalhe || {};
   const muda = (k: string, v: any) => setP((x: any) => ({ ...x, [k]: v }));
-  const mudaEnd = (k: string, v: any) => setP((x: any) => ({ ...x, endereco_detalhe: { ...(x.endereco_detalhe || {}), [k]: v } }));
 
-  async function buscarCep(cep: string) {
-    const d = cep.replace(/\D/g, "");
-    if (d.length !== 8) return;
-    try {
-      const r = await fetch(`https://brasilapi.com.br/api/cep/v1/${d}`);
-      if (!r.ok) return;
-      const j = await r.json();
-      setP((x: any) => ({ ...x, endereco_detalhe: { ...(x.endereco_detalhe || {}), cep: d, rua: j.street || "", bairro: j.neighborhood || "", cidade: j.city || "", uf: j.state || "" } }));
-    } catch { /* sem internet: preenche à mão */ }
-  }
 
   async function salvar() {
     if (!p.nome?.trim()) return setMsg("O nome é obrigatório.");
     if (p.cpf && !cpfValido(p.cpf)) return setMsg("CPF inválido. Confira os números.");
-    const end = [e.rua && `${e.rua}${e.numero ? `, ${e.numero}` : ""}`, e.complemento, e.bairro, e.cidade && `${e.cidade}${e.uf ? `/${e.uf}` : ""}`, e.cep && `CEP ${e.cep}`].filter(Boolean).join(" - ");
+    const end = enderecoEmTexto(e);
     const { error } = await sb.from("perfis").update({
       nome: p.nome.trim(), apelido: p.apelido || null, cpf: p.cpf ? p.cpf.replace(/\D/g, "") : null, rg: p.rg || null,
       nascimento: p.nascimento || null, sexo: p.sexo || null, email: p.email || null, telefone: p.telefone || null,
@@ -181,15 +171,7 @@ function DadosPessoais({ p, setP, grad, recarregar }: any) {
       </div>
 
       <p className="rotulo pt-2">Endereço completo *</p>
-      <div className="grid grid-cols-6 gap-2">
-        <input className="campo col-span-3 sm:col-span-2" inputMode="numeric" placeholder="CEP" value={e.cep || ""} onChange={(x) => { mudaEnd("cep", x.target.value); buscarCep(x.target.value); }} />
-        <input className="campo col-span-6 sm:col-span-4" placeholder="Rua" value={e.rua || ""} onChange={(x) => mudaEnd("rua", x.target.value)} />
-        <input className="campo col-span-2" placeholder="Número" value={e.numero || ""} onChange={(x) => mudaEnd("numero", x.target.value)} />
-        <input className="campo col-span-4" placeholder="Complemento" value={e.complemento || ""} onChange={(x) => mudaEnd("complemento", x.target.value)} />
-        <input className="campo col-span-6 sm:col-span-2" placeholder="Bairro" value={e.bairro || ""} onChange={(x) => mudaEnd("bairro", x.target.value)} />
-        <input className="campo col-span-4 sm:col-span-3" placeholder="Cidade" value={e.cidade || ""} onChange={(x) => mudaEnd("cidade", x.target.value)} />
-        <select className="campo col-span-2 sm:col-span-1" value={e.uf || ""} onChange={(x) => mudaEnd("uf", x.target.value)} aria-label="UF"><option value="">UF</option>{UFS.map((u) => <option key={u}>{u}</option>)}</select>
-      </div>
+      <CamposEndereco valor={e} onMuda={(patch) => setP((x: any) => ({ ...x, endereco_detalhe: { ...(x.endereco_detalhe || {}), ...patch } }))} />
       {!e.rua && p.endereco && <p className="text-xs text-suave">Endereço anterior: {p.endereco}</p>}
 
       <div className="grid gap-3 pt-2 sm:grid-cols-2">

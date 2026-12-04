@@ -10,7 +10,7 @@ const CSP = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://brasilapi.com.br https://cdn.jsdelivr.net https://storage.googleapis.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://viacep.com.br https://brasilapi.com.br https://cdn.jsdelivr.net https://storage.googleapis.com",
   "frame-src https://www.openstreetmap.org https://drive.google.com https://www.google.com https://www.youtube.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",

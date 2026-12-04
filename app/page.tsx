@@ -1,3 +1,4 @@
+import { linkInstagram } from "@/lib/util";
 import Link from "next/link";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { Diretorio } from "@/components/Diretorio";
@@ -50,7 +51,7 @@ export default async function Inicio() {
           <span>{cfg.rodape || `${nome} · plataforma das academias de luta`}</span>
           <span className="flex gap-3">
             {cfg.whatsapp && <a className="underline" href={`https://wa.me/${String(cfg.whatsapp).replace(/\D/g, "")}`} target="_blank" rel="noreferrer">WhatsApp</a>}
-            {cfg.instagram && <a className="underline" href={`https://instagram.com/${String(cfg.instagram).replace("@", "")}`} target="_blank" rel="noreferrer">Instagram</a>}
+            {cfg.instagram && <a className="underline" href={linkInstagram(cfg.instagram)} target="_blank" rel="noreferrer">Instagram</a>}
             <Link className="underline" href="/demo">Demonstração</Link>
           </span>
         </footer>

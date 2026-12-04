@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { buscarAcademia, corDa, modulo } from "@/lib/academia";
-import { DIAS_CURTOS, DIAS, hora, whatsapp, dataHoraBR } from "@/lib/util";
+import { DIAS_CURTOS, DIAS, hora, whatsapp, dataHoraBR, linkInstagram } from "@/lib/util";
 import { FaixaTopo } from "@/components/FaixaTopo";
 import { estiloConteudo, modoDoFundo } from "@/lib/coresTema";
 import { fotosPublicas } from "@/lib/galeriaPublica";
@@ -179,7 +179,7 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
             {modulo(academia, "aula_experimental") && <a href="#experimental" className="btn">🥋 Agendar aula experimental</a>}
             {zapAcademia && <a href={zapAcademia} target="_blank" className="btn-sec">💬 WhatsApp</a>}
             {mapa && <a href={mapa} target="_blank" className="btn-sec">🧭 Como chegar</a>}
-            {academia.instagram && <a href={`https://instagram.com/${academia.instagram.replace("@", "")}`} target="_blank" className="btn-sec">📸 Instagram</a>}
+            {academia.instagram && <a href={linkInstagram(academia.instagram)} target="_blank" className="btn-sec">📸 Instagram</a>}
           </div>
         </div>
       </header>
@@ -374,7 +374,7 @@ async function Conteudo({ params }: { params: Promise<{ slug: string }> }) {
           )}
           <div className="mt-4 flex flex-wrap gap-2">
             {academia.maps_url && <a className="btn-sec" href={academia.maps_url} target="_blank">Abrir no Google Maps</a>}
-            {academia.instagram && <a className="btn-sec" href={`https://instagram.com/${academia.instagram.replace("@", "")}`} target="_blank">Instagram</a>}
+            {academia.instagram && <a className="btn-sec" href={linkInstagram(academia.instagram)} target="_blank">Instagram</a>}
             <Link className="btn-sec" href={`/${slug}/resultados`}>🏅 Resultados</Link>
             <Link className="btn-sec" href={`/${slug}/graduacao`}>🎓 Últimas graduações</Link>
           </div>

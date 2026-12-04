@@ -208,7 +208,7 @@ export function BarraPiloto({ slug }: { slug: string }) {
           ))}
         </select>
       )}
-      {resto ? <Link href={`/${slug}/site`} className="underline">Página pública</Link> : <Link href={`/${slug}/app`} className="underline">Abrir o app</Link>}
+      {resto ? <Link href={`/${slug}/pagina`} className="underline">Página pública</Link> : <Link href={`/${slug}/app`} className="underline">Abrir o app</Link>}
       <button className="rounded-full bg-black px-2.5 py-0.5 font-bold text-white" onClick={() => (passo === null ? irPara(0) : setLista(true))}>🎬 {passo === null ? "Roteiro" : "Passos"}</button>
       <Link href="/demo" className="underline">Demonstração</Link>
       <Link href="/" className="underline">🏠 Todas as academias</Link>

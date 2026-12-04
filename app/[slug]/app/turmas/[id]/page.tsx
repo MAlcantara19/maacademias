@@ -4,6 +4,7 @@ import { MuralTurma } from "@/components/MuralTurma";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { useCtx } from "@/lib/contexto";
+import { useSearchParams } from "next/navigation";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { Avatar } from "@/components/Avatar";
 import { PreCheckin } from "@/components/PreCheckin";
@@ -26,6 +27,7 @@ export default function Turma({ params }: { params: Promise<{ id: string }> }) {
   const [recado, setRecado] = useState<any>(null);
   const [textoRecado, setTextoRecado] = useState("");
   const [msg, setMsg] = useMsg();
+  const deGestao = useSearchParams().get("de") === "gestao";
 
   useEffect(() => {
     (async () => {
@@ -100,7 +102,14 @@ export default function Turma({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="space-y-5">
-      <Link href={`/${ctx.academia.slug}/app/turmas`} className="text-sm text-suave">← Turmas</Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {deGestao
+          ? <Link href={`/${ctx.academia.slug}/app/gestao#turma-${t.id}`} className="text-sm text-suave">← {ctx.admin ? "Turmas e equipe" : "Minhas turmas"}</Link>
+          : <Link href={`/${ctx.academia.slug}/app/turmas`} className="text-sm text-suave">← Turmas</Link>}
+        {(ctx.admin || (ctx.equipe && t.professor_id === ctx.professorId)) && (
+          <Link href={`/${ctx.academia.slug}/app/gestao?editar=${t.id}`} className="btn-sec py-1.5 text-sm">✏️ Editar turma</Link>
+        )}
+      </div>
       <div>
         <p className="text-sm uppercase tracking-wide text-suave">{t.modalidades?.nome}</p>
         <h1 className="flex flex-wrap items-center gap-2 text-4xl font-extrabold">{t.nome}{turmaNova(t) && <span className="chip text-sm" style={{ background: "#f59e0b", borderColor: "#f59e0b", color: "#111" }}>🆕 Nova</span>}</h1>

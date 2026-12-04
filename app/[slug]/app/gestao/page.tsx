@@ -59,7 +59,19 @@ export default function Gestao() {
     const { data: rg } = await sb.from("regras_graduacao").select("*").in("modalidade_id", (m.data || []).map((x: any) => x.id).concat(["00000000-0000-0000-0000-000000000000"]));
     setRegras(Object.fromEntries((rg || []).map((r: any) => [r.modalidade_id + "|" + r.faixa, r])));
   }
-  useEffect(() => { carregar(); }, []); // eslint-disable-line
+  useEffect(() => {
+    carregar().then(() => {
+      // voltando da turma: abre a edição pedida (?editar=) ou rola até a turma (#turma-…)
+      const q = new URLSearchParams(window.location.search), ed = q.get("editar");
+      setTimeout(() => {
+        if (ed) {
+          setTurmas((ts) => { const t = ts.find((x) => x.id === ed); if (t) setForm({ ...t, tipo: "turma", tipo_turma: t.tipo, nova: turmaNova(t) }); return ts; });
+          window.history.replaceState(null, "", window.location.pathname);
+          window.scrollTo({ top: 0 });
+        } else if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "start" });
+      }, 60);
+    });
+  }, []); // eslint-disable-line
 
   const professores = profs.filter((p) => p.papel === "professor");
   const nomeProf = (id: string) => { const p = profs.find((x) => x.id === id); return p ? p.perfis?.apelido || p.perfis?.nome : "—"; };
@@ -329,7 +341,7 @@ Excluir mesmo assim?` : `Excluir a modalidade “${m.nome}”?`)) return;
               const m = mods.find((x) => x.id === t.modalidade_id);
               const h = hor[t.id] || {};
               return (
-                <section key={t.id} className={`rounded-2xl bg-painel p-4 ${t.ativa ? "" : "opacity-60"}`} style={{ borderLeft: `5px solid ${m?.cor || "var(--cor)"}` }}>
+                <section key={t.id} id={`turma-${t.id}`} className={`scroll-mt-20 rounded-2xl bg-painel p-4 ${t.ativa ? "" : "opacity-60"}`} style={{ borderLeft: `5px solid ${m?.cor || "var(--cor)"}` }}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <h2 className="flex flex-wrap items-center gap-2 text-2xl font-bold">{t.nome}{turmaNova(t) && <span className="chip text-xs" style={{ background: "#f59e0b", borderColor: "#f59e0b", color: "#111" }}>🆕 Nova</span>}</h2>
@@ -341,7 +353,7 @@ Excluir mesmo assim?` : `Excluir a modalidade “${m.nome}”?`)) return;
                       )}
                     </div>
                     <div className="flex gap-2">
-                      <a className="btn text-sm" href={`/${ctx.academia.slug}/app/turmas/${t.id}`}>📊 Abrir turma</a>
+                      <a className="btn text-sm" href={`/${ctx.academia.slug}/app/turmas/${t.id}?de=gestao`}>📊 Abrir turma</a>
                       <button className="btn-sec text-sm" onClick={() => setForm({ ...t, tipo: "turma", tipo_turma: t.tipo, nova: turmaNova(t) })}>Editar</button>
                       <button className="btn-sec text-sm" onClick={() => alternarTurma(t)}>{t.ativa ? "Desativar" : "Ativar"}</button>
                     </div>

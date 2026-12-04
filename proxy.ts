@@ -44,8 +44,8 @@ export async function proxy(request: NextRequest) {
   const host = (request.headers.get("host") || "").split(":")[0].toLowerCase();
   const { pathname } = request.nextUrl;
 
-  // /ats/site → página pública da academia (o /ats abre direto o app para quem já é de lá)
-  const site = pathname.match(/^\/([a-z0-9-]+)\/site\/?$/i);
+  // /ats/pagina (ou o antigo /ats/site) → página pública da academia (o /ats abre direto o app para quem já é de lá)
+  const site = pathname.match(/^\/([a-z0-9-]+)\/(?:site|pagina|p%C3%A1gina)\/?$/i);
   if (site && !RESERVADOS.has(site[1].toLowerCase())) {
     const url = request.nextUrl.clone();
     url.pathname = `/${site[1]}`; url.searchParams.set("site", "1");
@@ -58,8 +58,9 @@ export async function proxy(request: NextRequest) {
     const slug = await slugDoDominio(host);
     if (slug && !pathname.startsWith(`/${slug}`)) {
       const url = request.nextUrl.clone();
-      url.pathname = `/${slug}${pathname === "/" || pathname === "/site" ? "" : pathname}`;
-      if (pathname === "/site") url.searchParams.set("site", "1");
+      const pub = /^\/(?:site|pagina|p%C3%A1gina)\/?$/i.test(pathname);
+      url.pathname = `/${slug}${pathname === "/" || pub ? "" : pathname}`;
+      if (pub) url.searchParams.set("site", "1");
       resposta = NextResponse.rewrite(url);
     } else {
       resposta = NextResponse.next({ request });

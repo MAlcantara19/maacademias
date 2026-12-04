@@ -6,6 +6,8 @@ import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { toast, useMsg } from "@/lib/toast";
 import { Esqueleto } from "@/components/Esqueleto";
+import { CamposEndereco } from "@/components/CamposEndereco";
+import { enderecoEmTexto } from "@/lib/cep";
 import { SeletorFoto } from "@/components/RecortarFoto";
 import { FichaSaude } from "@/components/FichaSaude";
 import { PreferenciasAvisos } from "@/components/PreferenciasAvisos";
@@ -14,7 +16,6 @@ import { mascaraTelefone } from "@/lib/util";
 import { IconeGoogle, googleLigado, ligarGoogle } from "@/lib/google";
 import { loginParaMostrar, ehEmailWhats } from "@/lib/loginWhats";
 
-const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
 const PAPEL: Record<string, string> = { admin: "Admin", professor: "Professor(a)", aluno: "Aluno(a)" };
 
 // Fora do componente: se ficasse dentro, os campos perderiam o foco a cada letra
@@ -64,24 +65,13 @@ function MinhaConta() {
 
   const e = p.endereco_detalhe || {};
   const muda = (k: string, v: any) => setP((x: any) => ({ ...x, [k]: v }));
-  const mudaEnd = (k: string, v: any) => setP((x: any) => ({ ...x, endereco_detalhe: { ...(x.endereco_detalhe || {}), [k]: v } }));
-  async function buscarCep(cep: string) {
-    const d = cep.replace(/\D/g, "");
-    if (d.length !== 8) return;
-    try {
-      const r = await fetch(`https://brasilapi.com.br/api/cep/v1/${d}`);
-      if (!r.ok) return;
-      const j = await r.json();
-      setP((x: any) => ({ ...x, endereco_detalhe: { ...(x.endereco_detalhe || {}), cep: d, rua: j.street || "", bairro: j.neighborhood || "", cidade: j.city || "", uf: j.state || "" } }));
-    } catch { /* sem internet: preenche à mão */ }
-  }
 
   async function salvarDados() {
     if (!p.nome?.trim()) return setMsg("O nome é obrigatório.");
     const tel = String(p.telefone || "").replace(/\D/g, "");
     if (tel && (tel.length < 10 || tel.length > 13)) return setMsg("Confira o WhatsApp: DDD + número.");
     setSalvando(true);
-    const end = [e.rua && `${e.rua}${e.numero ? `, ${e.numero}` : ""}`, e.complemento, e.bairro, e.cidade && `${e.cidade}${e.uf ? `/${e.uf}` : ""}`, e.cep && `CEP ${e.cep}`].filter(Boolean).join(" - ");
+    const end = enderecoEmTexto(e);
     const { error } = await sb.from("perfis").update({
       nome: p.nome.trim(), apelido: p.apelido?.trim() || null, nascimento: p.nascimento || null, sexo: p.sexo || null,
       telefone: tel ? (tel.length <= 11 ? "55" + tel : tel) : null, email: p.email?.trim() || null,
@@ -143,15 +133,7 @@ function MinhaConta() {
           <label className="sm:col-span-2"><span className="rotulo">E-mail de contato (opcional)</span><input className="campo" type="email" value={p.email || ""} onChange={(x) => muda("email", x.target.value)} autoComplete="email" /></label>
         </div>
         <p className="rotulo pt-1">Endereço</p>
-        <div className="grid grid-cols-6 gap-2">
-          <input className="campo col-span-3 sm:col-span-2" inputMode="numeric" placeholder="CEP" value={e.cep || ""} onChange={(x) => { mudaEnd("cep", x.target.value); buscarCep(x.target.value); }} autoComplete="postal-code" />
-          <input className="campo col-span-6 sm:col-span-4" placeholder="Rua" value={e.rua || ""} onChange={(x) => mudaEnd("rua", x.target.value)} autoComplete="address-line1" />
-          <input className="campo col-span-2" placeholder="Número" value={e.numero || ""} onChange={(x) => mudaEnd("numero", x.target.value)} />
-          <input className="campo col-span-4" placeholder="Complemento" value={e.complemento || ""} onChange={(x) => mudaEnd("complemento", x.target.value)} />
-          <input className="campo col-span-6 sm:col-span-2" placeholder="Bairro" value={e.bairro || ""} onChange={(x) => mudaEnd("bairro", x.target.value)} />
-          <input className="campo col-span-4 sm:col-span-3" placeholder="Cidade" value={e.cidade || ""} onChange={(x) => mudaEnd("cidade", x.target.value)} />
-          <select className="campo col-span-2 sm:col-span-1" value={e.uf || ""} onChange={(x) => mudaEnd("uf", x.target.value)} aria-label="UF"><option value="">UF</option>{UFS.map((u) => <option key={u}>{u}</option>)}</select>
-        </div>
+        <CamposEndereco valor={e} onMuda={(patch) => setP((x: any) => ({ ...x, endereco_detalhe: { ...(x.endereco_detalhe || {}), ...patch } }))} />
         {!e.rua && p.endereco && <p className="text-xs text-suave">Endereço anterior: {p.endereco}</p>}
         <button className="btn w-full sm:w-auto" disabled={salvando} onClick={salvarDados}>{salvando ? "Salvando…" : "Salvar meus dados"}</button>
       </Bloco>

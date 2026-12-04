@@ -6,13 +6,14 @@ import { supabaseNavegador } from "@/lib/supabase/client";
 import { comprimir } from "@/lib/imagem";
 import { AssinaturaPad } from "@/components/AssinaturaPad";
 import { CamposSaude } from "@/components/FichaSaude";
+import { CamposEndereco } from "@/components/CamposEndereco";
+import { enderecoEmTexto } from "@/lib/cep";
 import { mascaraTelefone, emailValido, telefoneValido } from "@/lib/util";
 import { TERMOS, cpfValido, hashTexto, idade as calcIdade, mascaraCpf, textoDoTermo } from "@/lib/termosCadastro";
 
 // PRÉ-MATRÍCULA: a própria pessoa (ou o responsável) preenche a ficha completa
 // pelo link da academia. A equipe só confere e aprova.
 const PARENTESCOS = ["Mãe", "Pai", "Avó", "Avô", "Tia", "Tio", "Irmã", "Irmão", "Tutor(a) legal", "Guardião(ã)", "Outro"];
-const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
 const TIPOS_DOC: Record<string, string> = {
   doc_responsavel: "Documento do responsável (RG/CNH)", doc_aluno: "Certidão de nascimento ou documento do aluno",
   guarda: "Termo de guarda ou tutela", atestado: "Atestado médico", outro: "Outro documento",
@@ -76,16 +77,6 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
   const termos = TERMOS.filter((t) => !t.soMenor || menor);
   const obrig = termos.filter((t) => t.obrigatorio && t.id !== "ciencia_menor" && t.id !== "imagem");
 
-  async function buscarCep(cep: string) {
-    const d = cep.replace(/\D/g, "");
-    if (d.length !== 8) return;
-    try {
-      const x = await fetch(`https://brasilapi.com.br/api/cep/v1/${d}`);
-      if (!x.ok) return;
-      const j = await x.json();
-      setEnd((e: any) => ({ ...e, cep: d, rua: j.street || e.rua, bairro: j.neighborhood || e.bairro, cidade: j.city || e.cidade, uf: j.state || e.uf }));
-    } catch { /* preenche à mão */ }
-  }
 
   // o que falta, por etapa (as mesmas regras do cadastro completo)
   const faltaAluno = [
@@ -136,7 +127,7 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
       lista.push({ ...base, termo: "imagem", aceito: imagem === "sim", texto_hash: hashTexto(textoDoTermo(TERMOS.find((t) => t.id === "imagem")!, academia)) });
       if (assinaturaMenor) lista.push({ assinante_nome: f.nome.trim(), assinante_cpf: (f.cpf || "").replace(/\D/g, ""), papel: "menor", assinatura: assinaturaMenor,
         termo: "ciencia_menor", aceito: true, texto_hash: hashTexto(textoDoTermo(TERMOS.find((t) => t.id === "ciencia_menor")!, academia)) });
-      const endereco = [end.rua && `${end.rua}${end.numero ? `, ${end.numero}` : ""}`, end.complemento, end.bairro, end.cidade && `${end.cidade}${end.uf ? `/${end.uf}` : ""}`, end.cep && `CEP ${end.cep}`].filter(Boolean).join(" - ");
+      const endereco = enderecoEmTexto(end);
       const dados = {
         cpf: (f.cpf || "").replace(/\D/g, ""), rg: f.rg || null, telefone: f.telefone || null, endereco, endereco_detalhe: end, experiencia: f.experiencia || null,
         responsavel: menor ? { nome: r.nome, cpf: (r.cpf || "").replace(/\D/g, ""), rg: r.rg || null, nascimento: r.nascimento || null, parentesco: r.parentesco, endereco: r.endereco_igual ? endereco : r.endereco || null } : null,
@@ -215,15 +206,7 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
           </div>
         )}
         <p className="rotulo mb-0">Endereço *</p>
-        <div className="grid grid-cols-6 gap-2">
-          <input className="campo col-span-3 sm:col-span-2" inputMode="numeric" placeholder="CEP" value={end.cep || ""} onChange={(e) => { setEnd({ ...end, cep: e.target.value }); buscarCep(e.target.value); }} />
-          <input className="campo col-span-6 sm:col-span-4" placeholder="Rua" value={end.rua || ""} onChange={(e) => setEnd({ ...end, rua: e.target.value })} />
-          <input className="campo col-span-2" placeholder="Número" value={end.numero || ""} onChange={(e) => setEnd({ ...end, numero: e.target.value })} />
-          <input className="campo col-span-4" placeholder="Complemento" value={end.complemento || ""} onChange={(e) => setEnd({ ...end, complemento: e.target.value })} />
-          <input className="campo col-span-6 sm:col-span-2" placeholder="Bairro" value={end.bairro || ""} onChange={(e) => setEnd({ ...end, bairro: e.target.value })} />
-          <input className="campo col-span-4 sm:col-span-3" placeholder="Cidade" value={end.cidade || ""} onChange={(e) => setEnd({ ...end, cidade: e.target.value })} />
-          <select className="campo col-span-2 sm:col-span-1" aria-label="UF" value={end.uf || ""} onChange={(e) => setEnd({ ...end, uf: e.target.value })}><option value="">UF</option>{UFS.map((u) => <option key={u}>{u}</option>)}</select>
-        </div>
+        <CamposEndereco valor={end} onMuda={(patch) => setEnd((x: any) => ({ ...x, ...patch }))} />
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label className="rotulo">Modalidade</label>
             <select className="campo" value={f.modalidade_id || ""} onChange={(e) => { muda("modalidade_id", e.target.value); muda("turma_id", ""); }}>
@@ -346,7 +329,7 @@ export function FormCadastro({ academia, slug, modalidades, turmas, indicadoPor,
         </div>
       )}
       <button className="btn py-4 text-lg" disabled={enviando} onClick={enviar}>{enviando ? "Enviando…" : "Enviar pré-matrícula"}</button>
-      <p className="text-center text-sm text-suave">Já tem conta? <Link className="underline" href="/login">Entrar</Link> · <Link className="underline" href={`/${slug}/site`}>Voltar</Link></p>
+      <p className="text-center text-sm text-suave">Já tem conta? <Link className="underline" href="/login">Entrar</Link> · <Link className="underline" href={`/${slug}/pagina`}>Voltar</Link></p>
     </div>
   );
 }

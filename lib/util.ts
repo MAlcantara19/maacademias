@@ -84,3 +84,11 @@ export function mascaraTelefone(v?: string | null) {
 // Avisos na hora, embaixo do campo
 export const emailValido = (e?: string | null) => !e || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e.trim());
 export const telefoneValido = (t?: string | null) => { const n = String(t || "").replace(/\D/g, "").length; return !t || n === 10 || n === 11 || n === 13; };
+
+// Instagram salvo como @perfil, perfil ou o link inteiro: sempre vira o link certo
+export const linkInstagram = (v?: string | null) => {
+  const s = String(v || "").trim();
+  if (!s) return "";
+  const nome = s.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
+  return nome ? `https://instagram.com/${nome}` : "";
+};

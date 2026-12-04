@@ -262,7 +262,7 @@ export default function Master() {
                     <div className="flex flex-wrap gap-2">
                       <Link href={`/master/academias/${a.academia_id}`} className="btn text-sm">⚙️ Gerenciar</Link>
                       <Link href={`/${a.slug}/app`} className="btn-sec text-sm">Abrir app</Link>
-                      <Link href={`/${a.slug}/site`} className="btn-sec text-sm">Página</Link>
+                      <Link href={`/${a.slug}/pagina`} className="btn-sec text-sm">Página</Link>
                       {Number(a.plataforma_valor) > 0 && !a.plataforma_pago_mes && <button className="btn-sec text-sm" onClick={() => registrarPagamento(a)}>Recebi</button>}
                     </div>
                   </div>
