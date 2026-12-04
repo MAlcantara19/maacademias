@@ -65,6 +65,14 @@ export function EditorFaixas({ nome, faixas, onFaixas, estilo, onEstilo, grausMa
         {!modelo && sugestao && <p className="mt-2 text-xs text-suave">Dica: para {nome}, toque em “{sugestao.nome}” e as faixas já vêm prontas, com as cores certas.</p>}
       </div>
 
+      {!faixas.length && (
+        <div className="rounded-2xl border border-dashed border-linha p-4 text-center">
+          <p className="text-3xl" aria-hidden>🥊</p>
+          <p className="font-semibold">Modalidade sem faixa</p>
+          <p className="text-sm text-suave">Os alunos aparecem sem faixa e sem graus (bom para boxe, MMA, funcional…). Se quiser faixas, escolha um modelo acima ou toque em “+ Faixa”.</p>
+        </div>
+      )}
+      {faixas.length > 0 && <>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="text-sm"><span className="rotulo">Como os graus aparecem</span>
           <select className="campo" value={estilo || ""} onChange={(e) => onEstilo(e.target.value)}>
@@ -78,7 +86,8 @@ export function EditorFaixas({ nome, faixas, onFaixas, estilo, onEstilo, grausMa
         </label>
       </div>
 
-      <p className="rotulo">Faixas, em ordem (a cor vira a moldura da foto do aluno)</p>
+      </>}
+      {faixas.length > 0 && <p className="rotulo">Faixas, em ordem (a cor vira a moldura da foto do aluno)</p>}
       <ol className="space-y-2">
         {faixas.map((fx, i) => {
           const naPaleta = PALETA.find((p) => p.cor.toLowerCase() === (fx.cor || "").toLowerCase());
@@ -143,6 +152,7 @@ export function EditorFaixas({ nome, faixas, onFaixas, estilo, onEstilo, grausMa
       </ol>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn-sec text-sm" onClick={() => onFaixas([...faixas, { nome: "", cor: "#888888" }])}>+ Faixa</button>
+        {faixas.length > 0 && modeloId !== "sem" && <button type="button" className="btn-sec text-sm" onClick={() => aplicar("sem")}>🚫 Esta modalidade não tem faixa</button>}
         {faltando.map((m) => <button key={m.nome} type="button" className="chip text-sm" onClick={() => devolver(m)}>+ {m.nome}{m.opcional ? " (opcional)" : ""}</button>)}
       </div>
     </div>

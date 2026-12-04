@@ -30,6 +30,8 @@ export function Equipe({ linhas, mods, acad, recarregar }: { linhas: any[]; mods
     acc[k].papeis[l.papel] = l;
     return acc;
   }, {})) as any[];
+  const cobraPorProfessor = !!ctx.academia.mensalidade_por_professor;
+  const pctAcademia = Number(ctx.academia.repasse_pct || 0);
   const adminsAtivos = linhas.filter((l) => l.papel === "admin" && l.ativo).length;
 
   function abrir(p: any) {
@@ -41,12 +43,13 @@ export function Equipe({ linhas, mods, acad, recarregar }: { linhas: any[]; mods
       admin: !!p.papeis.admin?.ativo, professor: !!prof?.ativo,
       modalidades: pm.map((x: any) => x.modalidade_id),
       graduacao: pm[0]?.graduacao || "", whatsapp_publico: pm[0]?.whatsapp_publico || "", bio: pm[0]?.bio || "",
+      repasse_pct: prof?.repasse_pct ?? "",
       _p: p,
     });
   }
 
   async function salvar() {
-    const e = edit, p = e._p;
+    const e = edit, p = e._p, prof0 = p.papeis.professor;
     if (!e.nome.trim()) return setMsg("O nome é obrigatório.");
     if (!e.admin && !e.professor) return setMsg("Marque pelo menos um papel (admin ou professor). Para tirar a pessoa da equipe, use “Desativar”.");
     if (p.papeis.admin?.ativo && !e.admin && adminsAtivos <= 1) return setMsg("A academia precisa ter pelo menos um admin.");
@@ -77,7 +80,17 @@ export function Equipe({ linhas, mods, acad, recarregar }: { linhas: any[]; mods
         else await sb.from("professores_modalidades").insert({ membro_id: profId, modalidade_id: m, ...dados });
       }
     }
-    setEdit(null); setMsg("Salvo.");
+    // porcentagem de repasse só deste professor (vazio = a da academia)
+    let aviso = "";
+    if (e.professor && profId && cobraPorProfessor) {
+      const v = String(e.repasse_pct ?? "").trim();
+      const pct = v === "" ? null : Math.min(100, Math.max(0, Number(v.replace(",", "."))));
+      if ((prof0?.repasse_pct ?? null) !== pct) {
+        const rr = await sb.from("membros").update({ repasse_pct: pct }).eq("id", profId);
+        if (rr.error) aviso = /repasse_pct/.test(rr.error.message) ? " (para guardar o repasse de cada professor, rode o ATUALIZAR-39.sql)" : " Repasse: " + rr.error.message;
+      }
+    }
+    setEdit(null); setMsg("Salvo." + aviso);
     recarregar();
   }
 
@@ -202,6 +215,15 @@ As turmas dela ficam sem professor e o vínculo com a academia some. Se a pessoa
                         : <input className="campo" placeholder="Ex.: Faixa preta 2º dan" value={edit.graduacao} onChange={(x) => muda("graduacao", x.target.value)} />; })()}
                     </div>
                     <div><label className="rotulo">WhatsApp na página pública</label><input className="campo" placeholder="Opcional" value={edit.whatsapp_publico} onChange={(x) => muda("whatsapp_publico", x.target.value)} /></div>
+                    {cobraPorProfessor && (
+                      <div className="sm:col-span-2">
+                        <label className="rotulo">Repasse deste professor para a academia</label>
+                        <span className="flex flex-wrap items-center gap-2 text-sm">
+                          <input className="campo w-24" inputMode="decimal" placeholder={String(pctAcademia).replace(".", ",")} value={edit.repasse_pct} onChange={(x) => muda("repasse_pct", x.target.value.replace(/[^\d.,]/g, ""))} aria-label="Porcentagem de repasse" />%
+                          <span className="text-suave">{String(edit.repasse_pct ?? "").trim() === "" ? `Vazio = o da academia (${String(pctAcademia).replace(".", ",")}%)` : "Só para este professor"}</span>
+                        </span>
+                      </div>
+                    )}
                     <div className="sm:col-span-2"><label className="rotulo">Mini currículo (aparece na página)</label><textarea className="campo min-h-20" value={edit.bio} onChange={(x) => muda("bio", x.target.value)} /></div>
                   </>
                 )}

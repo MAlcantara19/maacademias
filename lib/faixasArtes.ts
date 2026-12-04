@@ -78,18 +78,8 @@ export const MODELOS_FAIXAS: ModeloFaixas[] = [
     ],
   },
   {
-    id: "bjj", nome: "Jiu-jitsu adulto (IBJJF)", arte: "Jiu-jitsu", icone: "🥋", estilo: "barra", graus: 4,
-    nota: "Ponteira preta com até 4 graus brancos. A preta tem ponteira vermelha e vai até o 6º grau. Coral no 7º e 8º, vermelha no 9º e 10º.",
-    faixas: [F("Branca", C.branca), ...ADULTO_BJJ],
-  },
-  {
-    id: "bjj_kids", nome: "Jiu-jitsu infantil (até 15 anos)", arte: "Jiu-jitsu", icone: "🧒", estilo: "barra", graus: 4,
-    nota: "Faixas infantis da IBJJF: cinza, amarela, laranja e verde, cada uma com a versão de listra branca e de listra preta.",
-    faixas: [F("Branca", C.branca), ...KIDS_BJJ],
-  },
-  {
-    id: "bjj_todas", nome: "Jiu-jitsu infantil + adulto", arte: "Jiu-jitsu", icone: "🥋", estilo: "barra", graus: 4,
-    nota: "Todas as faixas numa modalidade só: as infantis (opcionais) e depois as de adulto.",
+    id: "bjj", nome: "Jiu-jitsu (IBJJF)", arte: "Jiu-jitsu", icone: "🥋", estilo: "barra", graus: 4,
+    nota: "Uma modalidade só para kids e adulto: as faixas infantis (cinza, amarela, laranja e verde) vêm como opcionais e depois azul, roxa, marrom e preta. Ponteira preta com até 4 graus brancos. Tire ou ajuste as faixas que a sua academia não usa.",
     faixas: [F("Branca", C.branca), ...KIDS_BJJ.map((f) => ({ ...f, opcional: true })), ...ADULTO_BJJ],
   },
   {
@@ -106,14 +96,6 @@ export const MODELOS_FAIXAS: ModeloFaixas[] = [
     ],
   },
   {
-    id: "karate", nome: "Karatê", arte: "Karatê", icone: "🥋", estilo: "nenhum", graus: 0,
-    nota: "Sequência mais usada no Brasil (kyu): branca, amarela, vermelha, laranja, verde, roxa, marrom e preta com dan. Alguns estilos usam cinza no começo.",
-    faixas: [
-      F("Branca", C.branca), F("Cinza", C.cinza, { opcional: true }), F("Amarela", C.amarela), F("Vermelha", C.vermelha),
-      F("Laranja", C.laranja), F("Verde", C.verde), F("Roxa", C.roxa), F("Marrom", C.marrom), F("Preta", C.preta, { dan: [1, 10] }),
-    ],
-  },
-  {
     id: "muaythai", nome: "Muay Thai (prajied)", arte: "Muay Thai", icone: "🥊", estilo: "prajied", graus: 0,
     nota: "No Muay Thai a graduação é o prajied, uma braçadeira no braço (não é faixa). Do branco ao azul-escuro (instrutor), depois preto (professor), preto e branco (mestre) e preto e vermelho (grão-mestre). As cores mudam um pouco entre as federações: ajuste se precisar.",
     faixas: [
@@ -126,17 +108,42 @@ export const MODELOS_FAIXAS: ModeloFaixas[] = [
     ],
   },
   {
+    id: "sem", nome: "Sem faixa (boxe, MMA…)", arte: "", icone: "🥊", estilo: "nenhum", graus: 0,
+    nota: "Para boxe, MMA, funcional e outras atividades sem graduação: a modalidade fica sem faixas e sem graus. Os alunos aparecem sem faixa.",
+    faixas: [],
+  },
+  {
     id: "simples", nome: "Outra arte (faixas simples)", arte: "", icone: "🥋", estilo: "barra", graus: 4,
     nota: "Branca, azul, roxa, marrom e preta. Mude à vontade.",
     faixas: [F("Branca", C.branca), F("Azul", C.azul), F("Roxa", C.roxa), F("Marrom", C.marrom), F("Preta", C.preta, { dan: [1, 10] })],
   },
 ];
 
+// Atividades que normalmente não têm faixa
+export const SEM_FAIXA = /box|mma|funcional|cross|yoga|pilates|wrestling|luta livre|kickbox|muscula|condicion|dan[cç]a/;
+
+// Emoji sugerido pelo nome da modalidade (e os de atalho no formulário)
+export const ICONES_MODALIDADE = ["🥋", "🥊", "🤼", "🦶", "🦵", "🥷", "🤸", "🏋️", "🧘", "🏆", "🐉", "⚔️"];
+export function iconeDaArte(nome?: string | null): string {
+  const n = (nome || "").toLowerCase();
+  if (/mma|vale.?tudo|wrestling|luta livre|grappl/.test(n)) return "🤼";
+  if (/box|muay|thai/.test(n)) return "🥊";
+  if (/kickbox/.test(n)) return "🦵";
+  if (/taekw|tkd/.test(n)) return "🦶";
+  if (/capoeira/.test(n)) return "🤸";
+  if (/kung|wushu/.test(n)) return "🐉";
+  if (/ninj|ninjutsu/.test(n)) return "🥷";
+  if (/funcional|cross|muscula|condicion/.test(n)) return "🏋️";
+  if (/yoga|pilates/.test(n)) return "🧘";
+  if (/esgrima|kendo/.test(n)) return "⚔️";
+  return "🥋";
+}
+
 // Pelo nome da modalidade, qual modelo combina
 export function modeloDaArte(nome?: string | null): ModeloFaixas | undefined {
   const n = (nome || "").toLowerCase();
-  const id = /jud/.test(n) ? "judo" : /jiu|bjj/.test(n) ? (/kid|infan|crian/.test(n) ? "bjj_kids" : "bjj") : /taekw|tkd/.test(n) ? "taekwondo"
-    : /karat/.test(n) ? "karate" : /muay|thai/.test(n) ? "muaythai" : "";
+  const id = /jud/.test(n) ? "judo" : /jiu|bjj/.test(n) ? "bjj" : /taekw|tkd/.test(n) ? "taekwondo"
+    : /muay|thai/.test(n) ? "muaythai" : SEM_FAIXA.test(n) ? "sem" : "";
   return MODELOS_FAIXAS.find((m) => m.id === id);
 }
 

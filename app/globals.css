@@ -221,3 +221,6 @@ html[data-contraste="alto"] [data-modo] {
   --color-fundo: #000000 !important; --color-painel: #0d0d0d !important; --color-painel2: #1c1c1c !important; --color-linha: #8a8a8a !important;
   --color-texto: #ffffff !important; --color-suave: #e6e6e6 !important;
 }
+
+/* barra do "Como fazer" passando sozinho */
+@keyframes guiaBarra { from { width: 0; } to { width: 100%; } }

@@ -10450,6 +10450,19 @@ insert into versoes_banco (versao) values (38) on conflict do nothing;
 
 
 -- #####################################################################
+-- PARTE 30M — ATUALIZAÇÃO 39
+-- #####################################################################
+-- ---------- REPASSE POR PROFESSOR ----------
+-- null = usa academias.repasse_pct
+alter table membros add column if not exists repasse_pct numeric(5,2);
+alter table membros drop constraint if exists membros_repasse_pct_check;
+alter table membros add constraint membros_repasse_pct_check check (repasse_pct is null or (repasse_pct >= 0 and repasse_pct <= 100));
+
+
+insert into versoes_banco (versao) values (39) on conflict do nothing;
+
+
+-- #####################################################################
 -- PARTE 31 — ACADEMIAS PILOTO
 -- #####################################################################
 
@@ -11530,4 +11543,4 @@ select u.email,
  order by u.email;
 
 -- instalação do zero já vem com todas as atualizações
-insert into versoes_banco (versao) select generate_series(1, 38) on conflict do nothing;
+insert into versoes_banco (versao) select generate_series(1, 39) on conflict do nothing;

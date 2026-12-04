@@ -92,3 +92,9 @@ export const linkInstagram = (v?: string | null) => {
   const nome = s.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
   return nome ? `https://instagram.com/${nome}` : "";
 };
+
+// Repasse do professor para a academia: o dele (se tiver) ou o da academia
+export const pctRepasse = (membro: any, academia: any) => {
+  const v = membro?.repasse_pct;
+  return Number(v === null || v === undefined || v === "" ? academia?.repasse_pct || 0 : v);
+};

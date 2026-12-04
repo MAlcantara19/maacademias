@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
-import { MESES, dataBR, dinheiro, hojeISO, primeiroNome, whatsapp } from "@/lib/util";
+import { MESES, dataBR, dinheiro, hojeISO, pctRepasse, primeiroNome, whatsapp } from "@/lib/util";
 
 const arred = (n: number) => Math.round(n * 100) / 100;
 
@@ -13,11 +13,11 @@ export function RelatorioProfessor({ equipe }: { equipe: any[] }) {
   const ctx = useCtx();
   const sb = supabaseNavegador();
   const a = ctx.academia;
-  const pct = Number(a.repasse_pct || 0);
   const hoje = hojeISO();
   const base = `/${a.slug}/app`;
   const profs = equipe.filter((e) => e.papel === "professor");
   const [alvo, setAlvo] = useState<string>(ctx.admin ? profs[0]?.id || "" : ctx.membroId || "");
+  const pct = pctRepasse(equipe.find((e) => e.id === alvo), a);
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)));
   const [cobs, setCobs] = useState<any[]>([]);
   const [reps, setReps] = useState<any[]>([]);

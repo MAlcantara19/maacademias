@@ -54,6 +54,7 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "config", href: `${base}/config`, rotulo: "Personalizar academia", icone: "🎨", g: "Academia", fixo: true },
         { id: "master", href: `${base}/master`, rotulo: "Master da academia", icone: "👑", g: "Academia" },
         { id: "novidades", href: "/novidades", rotulo: "Novidades do app", icone: "🆕", g: "Academia" },
+        { id: "guia", href: `${base}/guia`, rotulo: "Como fazer", icone: "❓", g: "Academia" },
       ]
     : [
         { id: "inicio", href: base, rotulo: "Início", icone: "🏠", fixo: true },
@@ -73,6 +74,7 @@ export function itensBase(ctx: any, base: string): ItemMenu[] {
         { id: "notificacoes", href: `${base}/notificacoes`, rotulo: "Notificações", icone: "🔔" },
         { id: "loja", href: `${base}/loja`, rotulo: "Lojinha", icone: "🛍️", m: "loja" },
         { id: "perfil", href: `${base}/perfil`, rotulo: "Minha conta", icone: "👤" },
+        { id: "guia", href: `${base}/guia`, rotulo: "Como fazer", icone: "❓" },
       ];
 }
 

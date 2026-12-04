@@ -2,6 +2,7 @@
 
 // Versões do banco (arquivos supabase/ATUALIZAR-xx.sql). grande = mexe em muita coisa: baixe o backup antes.
 export const VERSOES_BANCO: { versao: number; titulo: string; grande?: boolean }[] = [
+  { versao: 39, titulo: "Porcentagem de repasse de cada professor" },
   { versao: 38, titulo: "Locais com Google Maps e etiqueta de turma nova" },
   { versao: 37, titulo: "Lembretes automáticos, sequência de treinos, programa por faixa, lojinha e login pelo WhatsApp" },
   { versao: 36, titulo: "Faixas por arte, comemorações, retrospectiva, painel do dono e cadastro geral" },
@@ -45,6 +46,16 @@ export const VERSAO_BANCO_ATUAL = VERSOES_BANCO[0].versao;
 
 // Novidades para mostrar às academias (página /novidades)
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; icone?: string; cor?: string }[] = [
+  { data: "2026-12-05", titulo: "Como fazer: o app explica sozinho", icone: "❓", cor: "#7c3aed", itens: [
+    "Novo “❓ Como fazer”: passo a passo com telas de exemplo (Pix e comprovante, campeonato, chamada, exame…)",
+    "Tour completo que passa sozinho, bom para quem está chegando ou para mostrar o app a alguém",
+    "Modalidade sem faixa (boxe, MMA, funcional) e emojis prontos para cada arte",
+    "Jiu-jitsu com um modelo só de faixas (kids opcionais + adulto)",
+    "Graus da faixa agora em cada modalidade: judô com listras brancas, jiu-jitsu com ponteira preta, muay thai com prajied",
+    "Repasse diferente para cada professor, se precisar",
+    "CEP que preenche o endereço sozinho, e “não sei o CEP” procura pela rua",
+    "Página pública da academia em /pagina; o endereço curto abre o app para quem já é de lá",
+  ] },
   { data: "2026-12-04", titulo: "Turmas mais fáceis de montar", icone: "🗓️", cor: "#0ea5e9", itens: [
     "Horários prontos (19:00, 19:30…) e vários dias de uma vez: marque Seg e Qua e pronto",
     "Público com sugestões: Kids, Adulto, Feminino, Competição…",

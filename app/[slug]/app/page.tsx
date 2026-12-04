@@ -168,11 +168,13 @@ export default function Inicio() {
       { titulo: "Chamada em segundos", texto: "Em “Chamada”, escolha a turma e toque nos alunos. Os ícones ao lado do nome avisam pendências, aniversários e ausências." },
       { titulo: "Alunos e ranking", texto: "Em “Alunos” você filtra todo mundo e chama no WhatsApp com um toque. O ranking mostra quantidade, porcentagem e faixa etária." },
       { titulo: "Tudo no menu", texto: "Campeonatos, pendências, calendário e o QR Code da parede ficam em “Mais”." },
+      { titulo: "Ficou com dúvida?", texto: "Em “❓ Como fazer” tem o passo a passo de tudo, com telas de exemplo: mensalidades e Pix, campeonatos, chamada, exame de faixa…" },
     ] : [
       { titulo: "Bem-vindo!", texto: "Aqui você vê sua próxima aula, sua frequência e os avisos da academia." },
       { titulo: "Seu perfil", texto: liberado(ctx.academia, "peso") ? "Acompanhe sua faixa, seu peso e seu histórico. Avise quando for faltar." : "Veja sua faixa, suas turmas e há quanto tempo você treina." },
       { titulo: "Carteirinha", texto: "Sua carteirinha digital fica no app, pronta para mostrar ou baixar." },
-    ]} />
+      { titulo: "Ficou com dúvida?", texto: "Em “❓ Como fazer” tem o passo a passo: pagar a mensalidade no Pix, avisar que vai na aula, instalar o app no celular…" },
+    ]} guia={`/${ctx.academia.slug}/app/guia`} />
   );
 
   if (!d) return <Esqueleto tipo="inicio" />;

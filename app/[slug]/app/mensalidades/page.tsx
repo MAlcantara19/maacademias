@@ -82,7 +82,7 @@ export default function Mensalidades() {
         sb.from("membros").select("id, perfis(nome)").eq("academia_id", a.id).eq("papel", "aluno").eq("ativo", true),
         sb.from("assinaturas").select("membro_id, recebedor_id, planos(modalidade_id), membros!membro_id!inner(academia_id)").eq("membros.academia_id", a.id).eq("ativa", true),
         sb.from("matriculas").select("membro_id, turmas!inner(professor_id, tipo, academia_id, ativa, modalidade_id)").eq("status", "ativa").eq("turmas.academia_id", a.id),
-        sb.from("membros").select("id, papel, pix_chave, pix_nome, perfis(nome, apelido, telefone)").eq("academia_id", a.id).in("papel", ["admin", "professor"]).eq("ativo", true),
+        sb.from("membros").select("*, perfis(nome, apelido, telefone)").eq("academia_id", a.id).in("papel", ["admin", "professor"]).eq("ativo", true),
         // todos os atrasados (de qualquer mês) para a lista de devedores
         sb.from("cobrancas_atualizadas").select("*").eq("academia_id", a.id).eq("status", "aberta").lt("vencimento", hoje).order("vencimento"),
         sb.from("modalidades").select("id, nome, icone, cor, cobrador_id, pix_chave, pix_nome").eq("academia_id", a.id).eq("ativa", true).order("ordem"),
@@ -339,10 +339,17 @@ export default function Mensalidades() {
         {aba === "mes" && (
           <div className="flex gap-2">
             <input type="month" className="campo w-auto" value={mes} onChange={(e) => setMes(e.target.value)} aria-label="Mês" />
-            {cuidoDeMensalidades && <button className="btn" onClick={gerarMes}>Gerar do mês</button>}
+            {cuidoDeMensalidades && <button className="btn" onClick={gerarMes} title="Cria agora a mensalidade de cada aluno com plano neste mês (não duplica)">⚡ Gerar agora</button>}
           </div>
         )}
       </div>
+      {aba === "mes" && cuidoDeMensalidades && (
+        <p className="-mt-3 text-sm text-suave">
+          {a.gerar_mensalidades_auto
+            ? "🤖 As mensalidades do mês são criadas sozinhas no dia 1º, para quem tem plano. “Gerar agora” serve para criar antes, para outro mês ou para quem ganhou plano depois do dia 1º. Nunca duplica."
+            : "Gerar sozinho no dia 1º está desligado (Personalizar academia → Mensalidades). Toque em “Gerar agora” para criar as mensalidades de quem tem plano. Nunca duplica."}
+        </p>
+      )}
       {abas.length > 1 && (
         <div className="flex gap-1 overflow-x-auto rounded-2xl bg-painel p-1" role="tablist">
           {abas.map(([k, v]) => (
@@ -480,7 +487,7 @@ export default function Mensalidades() {
             </li>
           );
         })}
-        {!lista.length && <li><Vazio compacto icone="💳" titulo="Nenhuma mensalidade neste mês" texto={cuidoDeMensalidades ? "Toque em “Gerar do mês” para criar as mensalidades de todos os alunos de uma vez." : "As mensalidades do mês aparecem aqui."} /></li>}
+        {!lista.length && <li><Vazio compacto icone="💳" titulo="Nenhuma mensalidade neste mês" texto={cuidoDeMensalidades ? "Toque em “Gerar agora” para criar as mensalidades de todos os alunos com plano de uma vez." : "As mensalidades do mês aparecem aqui."} /></li>}
       </ul>
 
       {ctx.admin && <Despesas mes={mes} recebido={totais.recebido} />}
@@ -519,7 +526,7 @@ export default function Mensalidades() {
       {cuidoDeMensalidades && semPlano.length > 0 && (
         <section className="rounded-2xl bg-painel p-4">
           <h2 className="mb-1 text-2xl font-bold">Alunos sem plano ({semPlano.length})</h2>
-          <p className="mb-3 text-sm text-suave">Defina o plano e o dia do vencimento para entrarem no “Gerar do mês”. Alunos só de turmas de projeto social não aparecem aqui.</p>
+          <p className="mb-3 text-sm text-suave">Defina o plano e o dia do vencimento para entrarem nas mensalidades do mês. Alunos só de turmas de projeto social não aparecem aqui.</p>
           <ul className="space-y-2">
             {semPlano.map((x) => {
               const opcoes = planos.filter((p) => (x.modalidade && p.modalidade_id === x.modalidade) || (!p.modalidade_id && (p.professor_id || null) === x.recebedor));

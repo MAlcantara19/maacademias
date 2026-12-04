@@ -10,7 +10,7 @@ import { Equipe } from "./Equipe";
 import { SeletorGraduacao } from "@/components/SeletorGraduacao";
 import { AcessoPronto, gerarConvite, type Acesso } from "@/components/AcessoPronto";
 import { EditorFaixas } from "./EditorFaixas";
-import { CORES_PADRAO, infoParaSalvar, modeloDaArte } from "@/lib/faixasArtes";
+import { CORES_PADRAO, ICONES_MODALIDADE, iconeDaArte, infoParaSalvar, modeloDaArte } from "@/lib/faixasArtes";
 import { limparCache } from "@/lib/cache";
 import { comDesfazer, useMsg } from "@/lib/toast";
 import Link from "next/link";
@@ -46,7 +46,7 @@ export default function Gestao() {
     const [m, t, p, a] = await Promise.all([
       sb.from("modalidades").select("*").eq("academia_id", acad).order("ordem"),
       sb.from("turmas").select("*, horarios(*)").eq("academia_id", acad).order("nome"),
-      sb.from("membros").select("id, perfil_id, papel, ativo, perfis(nome, apelido, email, foto_url, telefone, user_id), professores_modalidades(modalidade_id, whatsapp_publico, bio, graduacao)").eq("academia_id", acad).in("papel", ["professor", "admin"]),
+      sb.from("membros").select("*, perfis(nome, apelido, email, foto_url, telefone, user_id), professores_modalidades(modalidade_id, whatsapp_publico, bio, graduacao)").eq("academia_id", acad).in("papel", ["professor", "admin"]),
       sb.from("membros").select("perfil_id, perfis(nome)").eq("academia_id", acad).eq("papel", "aluno").eq("ativo", true),
     ]);
     setMods(m.data || []); setTurmas(t.data || []); setProfs(p.data || []); setAlunos(a.data || []);
@@ -437,9 +437,16 @@ Excluir mesmo assim?` : `Excluir a modalidade “${m.nome}”?`)) return;
           {form?.tipo === "modalidade" && (
             <div className="space-y-3 rounded-2xl border border-linha bg-painel p-4">
               <div className="grid gap-2 sm:grid-cols-4">
-                <input className="campo sm:col-span-2" placeholder="Nome (ex.: Jiu-jitsu)" value={form.nome || ""} onChange={(e) => f("nome", e.target.value)} />
-                <input className="campo" placeholder="Ícone (emoji)" value={form.icone || ""} onChange={(e) => f("icone", e.target.value)} />
+                <input className="campo sm:col-span-2" placeholder="Nome (ex.: Jiu-jitsu, Boxe, MMA)" value={form.nome || ""}
+                  onChange={(e) => { const nome = e.target.value; setForm((x: any) => ({ ...x, nome, ...(!x.id && (!x.icone || x.icone === iconeDaArte(x.nome)) ? { icone: iconeDaArte(nome) } : {}) })); }} />
+                <input className="campo" placeholder="Ícone (emoji)" value={form.icone || ""} onChange={(e) => f("icone", e.target.value)} aria-label="Ícone (emoji)" />
                 <input type="color" className="h-12 w-full rounded-xl" value={form.cor || "#7c3aed"} onChange={(e) => f("cor", e.target.value)} aria-label="Cor" />
+                <div className="flex flex-wrap gap-1.5 sm:col-span-4" aria-label="Ícones prontos">
+                  {ICONES_MODALIDADE.map((i) => (
+                    <button key={i} type="button" className="rounded-xl border-2 px-2.5 py-1 text-2xl" onClick={() => f("icone", i)}
+                      style={{ borderColor: form.icone === i ? "var(--cor)" : "var(--color-linha)" }} aria-label={`Usar o ícone ${i}`}>{i}</button>
+                  ))}
+                </div>
                 <input className="campo sm:col-span-4" placeholder="Descrição curta" value={form.descricao || ""} onChange={(e) => f("descricao", e.target.value)} />
               </div>
               <EditorFaixas nome={form.nome} faixas={form.faixas || []} onFaixas={(l) => f("faixas", l)} estilo={form.estilo_grau || ""} onEstilo={(e) => f("estilo_grau", e)}
@@ -457,6 +464,7 @@ Excluir mesmo assim?` : `Excluir a modalidade “${m.nome}”?`)) return;
                   {ctx.admin && <button className="btn-sec text-sm" onClick={() => editarModalidade(m)}>Editar</button>}
                 </div>
                 <div className="mt-3 space-y-1.5">
+                  {!(m.graduacoes || []).length && <p className="text-sm text-suave">🚫 Sem faixa: os alunos aparecem sem graduação.</p>}
                   {(m.graduacoes || []).map((g: string, i: number) => {
                     const r = regras[m.id + "|" + g];
                     const ultima = i === (m.graduacoes || []).length - 1;

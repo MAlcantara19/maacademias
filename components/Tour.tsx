@@ -1,10 +1,11 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabaseNavegador } from "@/lib/supabase/client";
 
 // Tour guiado: aparece só na primeira vez em cada tela e fica salvo no perfil.
-export function Tour({ id, passos, perfilId, vistos }: {
-  id: string; passos: { titulo: string; texto: string }[]; perfilId?: string; vistos?: string[];
+export function Tour({ id, passos, perfilId, vistos, guia }: {
+  id: string; passos: { titulo: string; texto: string }[]; perfilId?: string; vistos?: string[]; guia?: string;
 }) {
   const [aberto, setAberto] = useState(false);
   const [i, setI] = useState(0);
@@ -34,6 +35,7 @@ export function Tour({ id, passos, perfilId, vistos }: {
         </div>
         <h2 className="text-2xl font-bold">{p.titulo}</h2>
         <p className="mt-2 text-suave">{p.texto}</p>
+        {guia && i === passos.length - 1 && <Link href={guia} onClick={fechar} className="btn-sec mt-3 w-full">❓ Abrir o “Como fazer”</Link>}
         <div className="mt-5 flex justify-between gap-2">
           <button className="text-sm text-suave underline" onClick={fechar}>Pular tour</button>
           {i < passos.length - 1 ? (

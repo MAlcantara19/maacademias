@@ -8,7 +8,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
 import { Backup } from "@/components/Backup";
-import { Faixa } from "@/components/Faixa";
 import { ESTILOS_FAIXA_TOPO, FaixaTopo, estiloFaixaTopo } from "@/components/FaixaTopo";
 import { EFEITOS } from "@/components/EfeitosTela";
 import { EditorMenu } from "@/components/EditorMenu";
@@ -309,17 +308,7 @@ export default function Config() {
             ))}
           </div>
 
-          <Titulo>Graus na faixa do aluno</Titulo>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {([["barra", "Ponteira preta", "Graus brancos na ponta preta (jiu-jitsu)"], ["branco", "Graus brancos", "Listras brancas na faixa, sem ponteira (judô)"], ["colorido", "Cor da próxima faixa", "Listras na cor da próxima faixa (judô)"]] as const).map(([k, t, d]) => (
-              <button key={k} onClick={() => muda("estilo_grau", k)} className="space-y-2 rounded-xl border-2 p-3 text-left"
-                style={{ borderColor: (a.estilo_grau || "barra") === k ? "var(--cor)" : "var(--color-linha)" }}>
-                <span className="block font-semibold">{(a.estilo_grau || "barra") === k ? "✓ " : ""}{t}</span>
-                <Faixa cor="#1d4ed8" graus={2} altura={12} estilo={k} />
-                <span className="block text-xs text-suave">{d}</span>
-              </button>
-            ))}
-          </div>
+          <p className="rounded-xl bg-painel2 p-3 text-sm text-suave">🥋 Faixas e graus dos alunos ficam em cada modalidade (judô com graus brancos, jiu-jitsu com ponteira preta, muay thai com prajied ou sem faixa): <b>Turmas e equipe → Modalidades → Editar</b>.</p>
 
           <Titulo>Efeitos de tela</Titulo>
           <div className="flex flex-wrap gap-2">

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { comprimir } from "@/lib/imagem";
 import { useCtx } from "@/lib/contexto";
 import { supabaseNavegador } from "@/lib/supabase/client";
-import { MESES, abrirAnexo, dataBR, dinheiro, hojeISO, primeiroNome } from "@/lib/util";
+import { MESES, abrirAnexo, dataBR, dinheiro, hojeISO, pctRepasse, primeiroNome } from "@/lib/util";
 
 const FORMAS: Record<string, string> = { pix: "Pix", dinheiro: "Dinheiro", outro: "Outro" };
 const arred = (n: number) => Math.round(n * 100) / 100;
@@ -20,7 +20,6 @@ export function Repasses({ equipe }: { equipe: any[] }) {
   const ctx = useCtx();
   const sb = supabaseNavegador();
   const a = ctx.academia;
-  const pct = Number(a.repasse_pct || 0);
   const diaRepasse = Number(a.repasse_dia || 10);
   const eu = ctx.membroId;
   const hoje = hojeISO();
@@ -28,6 +27,7 @@ export function Repasses({ equipe }: { equipe: any[] }) {
   const [cobs, setCobs] = useState<any[]>([]);
   const [lista, setLista] = useState<any[]>([]);
   const [prof, setProf] = useState<string>(ctx.admin ? "" : eu || "");
+  const pct = pctRepasse(equipe.find((e) => e.id === prof), a);
   const [form, setForm] = useState<any>(null);
   const [msg, setMsg] = useMsg();
 
@@ -53,7 +53,7 @@ export function Repasses({ equipe }: { equipe: any[] }) {
     .reduce((s, c) => s + Number(c.valor_pago || c.valor), 0));
   const previsto = (id: string, mes: number) => arred(cobs.filter((c) => c.recebedor_id === id && Number(c.competencia.slice(5, 7)) === mes && c.status !== "cancelada" && c.status !== "isenta")
     .reduce((s, c) => s + Number(c.valor), 0));
-  const devido = (id: string, mes: number) => arred((recebido(id, mes) * pct) / 100);
+  const devido = (id: string, mes: number) => arred((recebido(id, mes) * pctRepasse(equipe.find((e) => e.id === id), a)) / 100);
   const comp = (mes: number) => `${ano}-${String(mes).padStart(2, "0")}-01`;
   const vence = (mes: number) => { const d = new Date(ano, mes, diaRepasse); return d.toISOString().slice(0, 10); }; // dia X do mês seguinte
   const registro = (id: string, mes: number) => lista.find((r) => r.professor_id === id && r.competencia === comp(mes));
